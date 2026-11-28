@@ -295,10 +295,11 @@ def fleet(
                              n_paths=paths, seed=seed, mean_block=1.0)
         pp = one["per_path"]
         bs = bet_stats(pp["cum_received"][:, -1], pp["cum_fees"][:, -1])
-        stake = (k if not independent else 1) * bs.c / bankroll
-        within = bs.kelly > 0 and stake <= float(pr["kappa"]) * bs.kelly
+        frac = float(pr["kappa"]) * max(bs.kelly, 0.0)      # Kelly exterior aplicado en cada lanzamiento
+        within = bs.kelly > 0
         fl = FleetConfig(n_slots=k, bankroll=bankroll, launch_spacing=launch_spacing, replace=bool(pr["replace"]),
-                         replace_every=replace_every, independent=independent, stop_pi_star=stop_pi_star)
+                         replace_every=replace_every, independent=independent, stop_pi_star=stop_pi_star,
+                         max_stake_fraction=frac, stake_cost=bs.c)
         res = simulate_fleet(prog, days_pool, cfg, fl, n_paths=paths, seed=seed, mean_block=1.0)
         r = fleet_row(name, res, within_kelly=within)
         r.update(n=k, pi=bs.pi, m=bs.m, c=bs.c, pi_star=bs.pi_star, kelly=bs.kelly, eps=pr["eps_total_loss"])
@@ -321,6 +322,10 @@ def fleet(
     for r in rows:
         sel = select_portfolio([r], roc_min=roc_min, eps_total_loss=float(r["eps"]))
         verdicts[r["name"]] = sel["discarded"][0][1] if sel["discarded"] else ["admisible"]
+        if details[r["name"]][365]["accounts_bought"] == 0:
+            verdicts[r["name"]].insert(0, f"Kelly: con {bankroll:.0f} USD no cabe ninguna cuenta "
+                                          f"(κ·f*·W = {float(conf['profiles'][r['name']]['kappa']) * max(r['kelly'], 0) * bankroll:.0f}"
+                                          f" < c = {r['c']:.0f}); hace falta más bankroll o más ventaja")
     best = select_portfolio([r for r in rows if verdicts[r["name"]] == ["admisible"]], roc_min=roc_min)
     for name, why in verdicts.items():
         console.print(f"  {name}: {'; '.join(why)}")

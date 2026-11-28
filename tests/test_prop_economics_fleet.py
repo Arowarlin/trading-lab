@@ -84,6 +84,26 @@ def test_tf11_exposure_three_fixed_accounts():
     assert fl["horizons"][30]["exposure_max_usd"] == pytest.approx(1409.94)
 
 
+
+def test_kelly_stake_caps_concurrent_accounts():
+    prog = synthetic()                             # tarifa 100
+    pool = [day([0, 100])]                         # nunca rompe: las cuentas siguen activas
+    c = ProjectConfig(contracts_eval=1, contracts_funded=1, budget=0.0, start_date=START)
+    # caja 1.000 y κ·f* = 0,25 → coste conjunto ≤ 250 → solo 2 de las 5 cuentas (misma estrategia)
+    fl = simulate_fleet(prog, pool, c, FleetConfig(n_slots=5, bankroll=1000.0, horizons_days=(30,),
+                                                   max_stake_fraction=0.25), n_paths=2, seed=0, mean_block=1.0)
+    assert fl["per_path"]["bought"].tolist() == [2, 2]
+    ind = simulate_fleet(prog, pool, c, FleetConfig(n_slots=5, bankroll=1000.0, horizons_days=(30,), independent=True,
+                                                    max_stake_fraction=0.25), n_paths=2, seed=0, mean_block=1.0)
+    # independientes: cada cuenta ≤ 0,25 × caja; tras cada compra la caja baja 100 → 1000, 900, 800, 700, 600
+    assert ind["per_path"]["bought"].tolist() == [5, 5]
+    # con el coste esperado por cuenta c = 300 (no la tarifa inicial de 100) no cabe ninguna: 300 > 0,25 × 1.000
+    none = simulate_fleet(prog, pool, c, FleetConfig(n_slots=5, bankroll=1000.0, horizons_days=(30,),
+                                                     max_stake_fraction=0.25, stake_cost=300.0),
+                          n_paths=2, seed=0, mean_block=1.0)
+    assert none["per_path"]["bought"].tolist() == [0, 0]
+
+
 def test_stop_rule_halts_replacement():
     prog = synthetic()
     pool = [day([0, -2500])]

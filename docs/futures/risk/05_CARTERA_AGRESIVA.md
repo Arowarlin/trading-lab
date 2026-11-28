@@ -271,6 +271,43 @@ crece con la agresividad: π cae y nada lo compensa.
 - **24 meses:** el EV del agresivo en Topstep sube a 4.891 ± 271; los perfiles prudentes casi no cambian
   (las cuentas que cobran lo hacen pronto o no lo hacen).
 
+### 6.4 Flota con tesorería común, reemplazo y Kelly exterior (`lab propecon fleet`, 2026-11-28)
+
+Misma ventaja HIPOTÉTICA (+0,13 R bruta, la MEDIA, no la cota inferior), la misma estrategia en todas las
+cuentas, reemplazo en la rejilla de 5 sesiones, 1.000 caminos y perfiles de `portfolio_profiles.yaml`.
+Reproducir: `lab propecon fleet --program topstep_50k_combine_xfa --synthetic-mu 0.13 --profiles all
+--bankroll 5000 --paths 1000 --assume-processing-days 3` (JSON en `sim/fleet_*_mu013*.json`).
+
+**Lo que enseñó la primera ejecución.** Sin tope, el reemplazo reinvierte todo el bankroll: en Topstep el
+agresivo compraba 95 cuentas en 12 meses, P(ruina) = 0,37 y crecimiento −∞. D2 lo rechazó con razón. Desde
+entonces la flota aplica el Kelly EXTERIOR en cada lanzamiento: la suma del coste esperado c de las cuentas
+activas (misma estrategia = una apuesta) ≤ κ·f*·caja actual.
+
+**Topstep 50K, bankroll 5.000 USD, 12 meses:**
+
+| Perfil | f* | Cuentas compradas | % sin cobrar | EV 12 m ± EE | Mediana | P(> 0) | P(pérdida total) | Capital P95 | ROC | g | D1-D5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| conservador | 0,082 | 0 | — | 0 | 0 | — | — | 0 | — | 0 | Kelly: κ·f*·W = 103 < c = 248 → no cabe ninguna cuenta |
+| moderado | 0,145 | 32,4 | 81 % | 7.036 ± 311 | 4.162 | 0,72 | 0,05 | 2.824 | 2,98 | 0,58 | admisible, dominada |
+| **agresivo** | 0,075 | 24,8 | **91 %** | **8.764 ± 310** | **6.140** | **0,84** | 0,08 | 2.466 | 3,56 | **0,76** | **elegida** |
+| muy agresivo | 0,042 | 28,6 | 95 % | 7.807 ± 374 | 3.439 | 0,62 | 0,29 | 2.310 | 3,44 | 0,50 | admisible, dominada |
+| extremo | 0,029 | 27,8 | 97 % | 7.503 ± 410 | 151 | 0,51 | 0,40 | 2.216 | 3,39 | 0,39 | admisible, dominada |
+
+**MFF Rapid 50K:**
+- **Con 5.000 USD no cabe ninguna cuenta en ningún perfil.** En el agresivo y los más altos, f* ≈ 0 o
+  negativo (la agresividad no paga en este contrato). En el conservador, κ·f*·W = 201 < c = 209.
+- **Con 20.000 USD** entran el conservador (EV 12 m +619 ± 117) y el moderado (+996 ± 124). Los dos fallan
+  D4: P(pérdida total) 0,63 y 0,21, por encima de su ε. **Ninguno se elige.**
+
+**Lectura:**
+1. En Topstep la filosofía del encargo sale demostrada **en el modelo**: el perfil elegido no cobra en el 91 %
+   de sus cuentas y es el de más EV, mejor mediana, más P(> 0) y más crecimiento del bankroll.
+2. Kelly exterior es lo que lo hace seguro: el mismo perfil sin tope tenía ruina 0,37.
+3. El contrato decide. MFF, con la misma ventaja, no admite agresividad y pide más bankroll.
+4. **Todo sigue condicionado a §6.3:** escalado de la financiada de Topstep `sin_datos`, supuestos de MFF,
+   política de las firmas sobre operativa agresiva, y ventaja sintética (la decisión real exige la cota
+   inferior de una ventaja real).
+
 ### 6.3 Límites de esta prueba de concepto
 
 - Ventajas sintéticas con 1 operación/día y RR fijo. Una estrategia real tiene otra distribución.
