@@ -34,8 +34,8 @@ Cuadra con el conteo:
 | RB-07-ES | **2.546** | **sí** | parcial |
 | RB-08-ES | 1.938 | no | parcial |
 | RB-02-ES | 1.707 | no | parcial |
-| RB-02-GC | 1.603 | no | limpia (horas de GC sin verificar) |
-| RB-04-GC | 670 | no | limpia (horas de GC sin verificar) |
+| RB-02-GC | 1.603 | no | limpia (13:30 ET verificada; 8:20 ET por convención, cme_specs_2026-11-28.md) |
+| RB-04-GC | 670 | no | limpia (13:30 ET verificada; 8:20 ET por convención, cme_specs_2026-11-28.md) |
 
 ## 4. Propuesta
 
