@@ -87,3 +87,42 @@ sin ack: ¿la estrategia TradingLabBridge está activa en Sim101 con ese BridgeD
 **Aviso:** el intent `0d1b3cd0-96e6-4067-9280-471e2edf3abe.json` sigue pendiente. Si se cambia la cuenta a Sim101 sin retirarlo, se enviará a mercado en el primer tick (stop 26.733, objetivo 26.783, 1 MNQ con OCO). Hay que neutralizarlo antes. No consta posición abierta.
 
 **Siguiente:** el operador selecciona **Sim101** (o una cuenta Playback) en los parámetros de la estrategia, neutraliza el intent pendiente y avisa; entonces se repite **una** vez con un precio nuevo.
+
+### Prueba en Playback101 · 15:52 (Claude, VERDE)
+
+- **Por qué Playback101:** esta instalación de NinjaTrader 8.1.9.1 (con inicio de sesión) no tiene Sim101; la
+  única cuenta de la conexión «Simulation» es `DEMO10109793`, que la guarda rechaza. El operador desconectó
+  Simulation, conectó **Playback** (NT exige cerrar las demás conexiones: «Please close all other connections
+  before connecting to 'Playback'») y activó la estrategia con **Account = Playback101**. Datos de repetición
+  de MNQ DEC26 del 2026-11-27.
+- Claude neutralizó `0d1b3cd0-….json` como `.json.stale` (sin borrar) antes de activar.
+- **Comando** (una sola vez, 2026-11-28 15:52:38 local):
+
+```powershell
+.\.venv\Scripts\python.exe scripts\nt8_bridge_smoke.py --account Playback101 --price 26763.25 --stop-pts 20
+```
+
+- **Salida literal:**
+
+```text
+{"risk_ok": true, "reasons": [], "risk_usd": 42.0}
+Ack(intent_id='a2d1618c-dabf-4c37-adbb-bb77e45a66c1', broker_order_id=None, status='queued_nt8', reasons=())
+{"intent_id": "a2d1618c-dabf-4c37-adbb-bb77e45a66c1", "status": "submitted_sim", "account": "Playback101"}
+```
+
+- **Ack en ~1 s** (`inbox\a2d1618c-….ack.json`); el intent pasó a `outbox\a2d1618c-….json.done`.
+- **Log de NT8** (15:51:29 activación; 15:52:39 órdenes):
+  - `Enabling NinjaScript strategy 'TradingLabBridge/407356790' … IsUnmanaged=True`
+  - `TL-entry-a2d1618c…` Buy Market 1 → `Filled` a **26766.75** (Playback101, hora de repetición 11/27/2026 1:03 a. m.).
+  - `TL-stop-a2d1618c…` Sell Stop Market 26743.25 → `Accepted`, OCO `TL-a2d1618c…`.
+  - `TL-target-a2d1618c…` Sell Limit 26793.25 → `Working`, mismo OCO.
+
+**Aviso:**
+- Stop y objetivo se calculan sobre el precio pasado (26763.25), no sobre el fill (26766.75): el riesgo real
+  fue 23,5 puntos en vez de 20. Aceptable para la prueba; para uso real, el puente debería recalcular
+  stop/objetivo desde el fill o recibir el precio al momento.
+- Queda **1 MNQ largo en Playback101** con OCO; el operador lo cierra a mano o deja que salte stop/objetivo.
+- Sin Sim101 en esta instalación, la cuenta de prueba es **Playback101**. Los prompts y el docstring de
+  `scripts/nt8_bridge_smoke.py` (por defecto `Sim101`) deberían decirlo.
+
+**Estado:** FUT-J4b **cerrada en verde** (Python → NT8 → órdenes → ack, solo Playback). Nada live.
