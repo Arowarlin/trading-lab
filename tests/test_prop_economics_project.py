@@ -109,6 +109,24 @@ def test_rebuy_until_budget_exhausted():
     assert pp["ruin_t"].tolist() == [9, 9]
 
 
+def test_max_accounts_one_is_a_single_bet():
+    # cada evaluación rompe el primer día; con max_accounts=1 no se recompra aunque sobre presupuesto
+    res = simulate_project(synthetic(), [day([0, -2500])], cfg(budget=1000.0, max_accounts=1), n_paths=2, seed=1,
+                           mean_block=1.0)
+    pp, h30 = res["per_path"], res["horizons"][30]
+    assert pp["bought"].tolist() == [1, 1] and pp["ruin_t"].tolist() == [-1, -1] and pp["phase"].tolist() == [3, 3]
+    assert (h30["fees"], h30["ev"], h30["p_ruin"]) == (100.0, -100.0, 0.0)
+
+
+def test_max_accounts_large_equals_default():
+    base = simulate_project(synthetic(), [day([0, -2500]), day([0, 1000])], cfg(budget=1000.0), n_paths=50,
+                            seed=3, mean_block=1.0)
+    capped = simulate_project(synthetic(), [day([0, -2500]), day([0, 1000])], cfg(budget=1000.0, max_accounts=10**6),
+                              n_paths=50, seed=3, mean_block=1.0)
+    for h in (30, 90):
+        assert (base["net_paths"][h] == capped["net_paths"][h]).all()
+
+
 def test_missing_processing_days_raises():
     from tradinglab.prop_economics.account import MissingRuleError
     with pytest.raises(MissingRuleError):
@@ -152,6 +170,7 @@ PROGRAMS = {
     ("topstep", "POOL", dict(assume_processing_days=3, contracts_eval=2, contracts_funded=2)),
     ("syn_consistency_dll", "POOL_UP", dict(policy="fixed", policy_arg=400.0, payout_fee=30.0)),
     ("syn_min_balance", "POOL", dict(policy="keep_cushion", policy_arg=800.0, budget=400.0)),
+    ("topstep", "POOL", dict(assume_processing_days=3, contracts_eval=2, contracts_funded=2, max_accounts=2)),
 ])
 def test_vectorized_equals_scalar(name, pool_name, kw):
     prog = PROGRAMS[name]

@@ -15,6 +15,9 @@ Convenciones (documentadas en el informe):
 * Una evaluación comprada el día t empieza a operar en t+1. Una cuenta que aprueba el día t opera como
   financiada desde t+1.
 * Fuera de v1: varias cuentas a la vez, reset en lugar de compra, transición a Live.
+* ``max_accounts`` (opcional): tope de compras del proyecto. Con 1, una cuenta = una apuesta (la primitiva
+  de la cartera agresiva, risk/05 §3): al perderla NO se recompra y el camino queda ``RETIRED`` (no es
+  ruina: no cuenta en ``p_ruin``). Con ``None`` el comportamiento es el de siempre.
 """
 
 from __future__ import annotations
@@ -39,7 +42,7 @@ from .paths import DayPath
 from .rules import DailyLoss, MaxLoss, Program, ScalingPlan, max_contracts_for
 from .simulate import mean_block_length, stationary_bootstrap_indices
 
-EVAL, FUNDED, RUINED = 0, 1, 2
+EVAL, FUNDED, RUINED, RETIRED = 0, 1, 2, 3
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,7 @@ class ProjectConfig:
     assume_processing_days: int | None = None
     assume: tuple[tuple[str, float], ...] = ()   # supuestos explícitos para valores sin_datos (p. ej. cap_per_payout)
     sizing: object | None = None                 # policies.SizingPolicy: contratos según el colchón (FUT-O3)
+    max_accounts: int | None = None              # tope de compras (1 = una apuesta; risk/05 §3)
 
 
 def session_offsets(start: date, max_days: int) -> np.ndarray:
@@ -116,6 +120,9 @@ def simulate_project_path(program: Program, pool: list[DayPath], idx_row: np.nda
 
     def rebuy(t: int) -> None:
         nonlocal phase, st, eval_start, charges
+        if cfg.max_accounts is not None and out["bought"] >= cfg.max_accounts:
+            phase = RETIRED
+            return
         if cash(t) >= fee:
             fees_at[t] += fee
             out["bought"] += 1
@@ -128,7 +135,7 @@ def simulate_project_path(program: Program, pool: list[DayPath], idx_row: np.nda
             out["ruin_t"] = t
 
     for t in range(n):
-        if phase == RUINED:
+        if phase in (RUINED, RETIRED):
             break
         day = pool[int(idx_row[t])]
         if phase == EVAL:
@@ -318,6 +325,10 @@ def simulate_project(program: Program, pool: list[DayPath], cfg: ProjectConfig, 
 
     def rebuy(mask: np.ndarray, t: int) -> None:
         nonlocal phase, eb, epe, epi, eth, ebest, etd, edays, estart, echarges, fees_sum, bought, ruin_t
+        if cfg.max_accounts is not None:
+            retire = mask & (bought >= cfg.max_accounts)
+            phase = np.where(retire, RETIRED, phase).astype(np.int8)
+            mask = mask & ~retire
         can = mask & (cfg.budget + recv_sum - fees_sum >= fee)
         stop = mask & ~can
         fees_sum = fees_sum + np.where(can, fee, 0.0)
