@@ -242,8 +242,14 @@ def _dll(rule: DailyLoss | None) -> DailyLoss | None:
 
 
 def simulate_project(program: Program, pool: list[DayPath], cfg: ProjectConfig, *, n_paths: int, seed: int,
-                     mean_block: float | None = None, idx: np.ndarray | None = None) -> dict:
-    """Proyecto vectorizado. Devuelve métricas por horizonte (días naturales) y el detalle por camino."""
+                     mean_block: float | None = None, idx: np.ndarray | None = None, daily: bool = False) -> dict:
+    """Proyecto vectorizado. Devuelve métricas por horizonte (días naturales) y el detalle por camino.
+
+    Con ``daily=True`` añade a ``per_path`` las tarifas y los retiros RECIBIDOS acumulados al cierre de cada
+    sesión (``fees_daily``, ``received_daily``: caminos × sesiones) y ``end_t``, la sesión en la que el camino
+    deja de tener cuenta (``RUINED`` o ``RETIRED``; −1 si sigue viva). Lo usa la flota (FUT-F2); no cambia nada
+    más.
+    """
     if program.phases.funded is None:
         raise MissingRuleError("phases.funded")
     for d in pool:
@@ -322,6 +328,10 @@ def simulate_project(program: Program, pool: list[DayPath], cfg: ProjectConfig, 
     horizon_last = {h: int(np.searchsorted(offsets, h, side="left")) - 1 for h in cfg.horizons_days}
     snaps: dict[int, dict] = {}
     net_paths: dict[int, np.ndarray] = {}
+    if daily:
+        fees_d = np.empty((n, n_days))
+        recv_d = np.empty((n, n_days))
+        end_t = np.full(n, -1, dtype=np.int64)
 
     def rebuy(mask: np.ndarray, t: int) -> None:
         nonlocal phase, eb, epe, epi, eth, ebest, etd, edays, estart, echarges, fees_sum, bought, ruin_t
@@ -464,6 +474,10 @@ def simulate_project(program: Program, pool: list[DayPath], cfg: ProjectConfig, 
             if (lost | live_now).any():
                 rebuy(lost | live_now, t)
         max_out = np.maximum(max_out, fees_sum - recv_sum)
+        if daily:
+            fees_d[:, t] = fees_sum
+            recv_d[:, t] = recv_sum
+            end_t = np.where((phase >= RUINED) & (end_t < 0), t, end_t)
         for h, last in horizon_last.items():
             if last == t:
                 net = recv_sum - fees_sum
@@ -472,10 +486,13 @@ def simulate_project(program: Program, pool: list[DayPath], cfg: ProjectConfig, 
                                     ruin_t, max_out, t)
                 snaps[h]["to_live"] = float(to_live_n.mean())
 
-    return {"horizons": snaps, "net_paths": net_paths, "n_paths": n_paths, "n_sessions": n_days, "idx": idx,
+    out = {"horizons": snaps, "net_paths": net_paths, "n_paths": n_paths, "n_sessions": n_days, "idx": idx,
             "per_path": {"fees": fees_sum, "received": recv_sum, "received_n": recv_cnt, "bought": bought,
                          "passed": passed_n, "evals_lost": evals_lost, "funded_lost": funded_lost,
                          "requested": requested, "phase": phase, "ruin_t": ruin_t, "to_live": to_live_n}}
+    if daily:
+        out["per_path"].update(fees_daily=fees_d, received_daily=recv_d, end_t=end_t)
+    return out
 
 
 def _metrics(net, recv_cnt, fees, bought, passed, evals_lost, funded_lost, requested, ruin_t, max_out, t) -> dict:

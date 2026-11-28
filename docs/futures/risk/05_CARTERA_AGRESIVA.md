@@ -108,8 +108,9 @@ Cada cuenta es una apuesta de coste c con cuota neta `b = m/c − 1` (aproximaci
 - **N cuentas independientes:** se maximiza numéricamente `g(N) = E[ln(1 + S_N / W)]` con los caminos del
   motor. Si alguna pérdida posible supera W, `g = −∞`: ese N está prohibido para ese W.
 - **Correladas (ρ → 1):** toda la flota es UNA apuesta. La suma de fracciones ≤ `f*`.
-- **Kelly fraccionario** `κ·f*`: conserva `κ(2 − κ)` del crecimiento. Por encima de `2·f*` el crecimiento
-  esperado es ≤ 0: **se descarta siempre**.
+- **Kelly fraccionario** `κ·f*`: conserva `κ(2 − κ)` del crecimiento (límite continuo). Hacia `2·f*` el
+  crecimiento esperado llega a 0 (con cuota b = 4 el cruce exacto está en ≈ 2,2·f*): por encima de `f*` no
+  se apuesta nunca (κ ≤ 1).
 - **Optimal f (Vince):** misma rejilla con el peor resultado por cuenta = −C (la tarifa).
 - Dos niveles, que no se mezclan:
   1. **interior** (riesgo por operación dentro de la cuenta: `sizing_diag`, `policies`), que fija π y m;
