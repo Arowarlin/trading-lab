@@ -70,6 +70,15 @@ def test_rb08_gap_needs_median_range_and_fills_target():
     assert outcome(evs[0], b, MES) == pytest.approx((4.0 * 5 - 3.5) / (4.0 * 5))   # objetivo atravesado por 1 tick
 
 
+def test_rb08_monday_uses_friday_close_not_sunday_evening():
+    fridays = [day_bars(d.date().isoformat(), 100.0, {"12:00": (100.0, 104.0, 100.0, 100.0)})
+               for d in pd.bdate_range("2023-01-30", "2023-03-03")]           # termina el viernes 2023-03-03
+    sunday = day_bars("2023-03-05", 104.0, start="18:00", end="23:59")       # solo noche de Globex
+    monday = day_bars("2023-03-06", 104.0, {"09:30": (104.0, 104.25, 103.75, 104.0)})
+    evs = [e for e in detect(pd.concat(fridays + [sunday, monday]), "RB-08", MES) if e.session == date(2023, 3, 6)]
+    assert len(evs) == 1 and evs[0].target == 100.0 and evs[0].side == -1
+
+
 def test_count_has_no_outcome_columns():
     over = {"09:30": (100.0, 100.5, 99.75, 100.25), "09:34": (100.5, 101.0, 100.25, 101.0)}
     b = pd.concat([day_bars(f"2023-03-0{d}", 100.0, over) for d in (1, 2, 3)])
