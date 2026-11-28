@@ -82,3 +82,19 @@ def test_ninjascript_guards_present():
     assert "OnExecutionUpdate" in cs and "AverageFillPrice" in cs and "RoundToTickSize" in cs
     assert ".fill.json" in cs
     assert 'StartsWith("Sim")' in cs and 'StartsWith("Playback")' in cs and 'StartsWith("DEMO")' in cs and "MaxContracts" in cs
+
+
+def test_exact_allowlist_overrides_the_prefix(tmp_path):
+    """Un nombre que empieza por DEMO no basta si el operador fijó la lista exacta de cuentas."""
+    allowed = ("Sim101", "Playback101", "DEMO10109793")
+    NT8Bridge(tmp_path, nt_account="DEMO10109793", max_contracts=1, allowed_accounts=allowed)
+    with pytest.raises(ValueError, match="nt8_accounts_allowed"):
+        NT8Bridge(tmp_path, nt_account="DEMO99999999", max_contracts=1, allowed_accounts=allowed)
+    with pytest.raises(ValueError, match="nt8_accounts_allowed"):
+        NT8Bridge(tmp_path, nt_account="Sim101", max_contracts=1, allowed_accounts=())     # lista vacía: nada
+
+
+def test_execution_config_lists_only_paper_accounts():
+    from tradinglab.futures.execution.intent import load_execution_config
+    accounts = load_execution_config()["nt8_accounts_allowed"]
+    assert accounts and all(a.startswith(("Sim", "Playback", "DEMO")) for a in accounts)

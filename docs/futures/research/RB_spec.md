@@ -391,7 +391,7 @@ eventos (uno por sesión). Unilateral.
 | 2 | OP-8: partición del holdout de futuros (§2) | operador | **aprobada (2026-11-28)** |
 | 3 | OP-4 ampliada: `ohlcv-1m` + `definition` de ES y GC de 2010-06 a 2026-11, con el coste exacto de FUT-B1 | operador | **aprobada (2026-11-28, ≈ 41,89 USD)**; descarga: `scripts/futures_data_download.py --package rb` en el equipo del operador |
 | 4 | Comisión por lado de MES y MGC | operador | **Sin datos** |
-| 5 | **FUT-D2:** conteo de eventos **sin desenlaces** y consulta de contaminación en `lab.db` (solo lectura) | OpenCode (DeepSeek V4.1 Flash), en el equipo del operador | BLOCKED (3: compra de datos) |
+| 5 | **FUT-D2:** conteo de eventos **sin desenlaces** y consulta de contaminación en `lab.db` (solo lectura) | Claude (código, 2026-11-28: `futures/rb_count.py`, `scripts/futures_rb_count.py`); lo ejecuta el operador tras la descarga | **CÓDIGO LISTO**; espera la descarga del paquete `rb` |
 | 6 | Fijar K y registrar `FUT-RB-1` (+K) | operador | BLOCKED (2-5) |
 | 7 | **FUT-D3:** evaluador único RB (calcula `R_net` una sola vez y escribe el informe con los criterios del §8) | OpenCode | BLOCKED (6) |
 
@@ -418,3 +418,12 @@ eventos (uno por sesión). Unilateral.
 
 Los prompts pegables de D2 y D3 se escriben cuando se desbloquee el paso 3, porque necesitan el
 esquema real de los ficheros M1.
+
+**Aclaraciones del 2026-11-28, antes de ver datos** (`futures/rb_count.py`):
+- RB-07 y RB-08 comparan con el cierre de la sesión RTH anterior, no con el día de calendario anterior.
+  Con datos de Globex, el domingo solo tiene nocturna y los lunes se habrían perdido.
+- D-1 exige completa, minuto a minuto, la ventana de la regla: RB-02 ES 9:30-10:29; RB-02 GC 8:20-9:19;
+  RB-04 GC 8:20-13:24; RB-07 ES 9:30-9:59 y 15:30-15:59; RB-08 ES 9:30-11:29. La nocturna de RB-04 solo
+  aporta máximo y mínimo: sus minutos sin trades no cuentan como hueco.
+- D-2: el contrato de la sesión es el `instrument_id` más frecuente en su ventana.
+- D-3: calendario CME de índices también para GC; el calendario propio de COMEX es **Sin datos**.

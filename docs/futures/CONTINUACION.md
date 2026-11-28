@@ -150,3 +150,24 @@ en una sesión local.
 
 Siguiente sin bloqueo: carriles P1-P3 de `OPENCODE_PROMPTS.md` (OpenCode). Bloqueado: OP-4, OP-7 y lo que se
 lee con navegador.
+
+## 2026-11-28 noche · estado (Claude, nube)
+
+**Base:**
+- **Motor EV, ORPAE y perfiles A-F:** hechos. Todo es hipotético: no hay ventaja validada.
+- **Ejecución:** RiskCheck, papel y ticket hechos. El puente NT8 está en verde en Playback101; J4c falta
+  recompilarlo y una prueba de humo.
+- **Research A:** el código está listo y revisado. Faltan los datos: el `tbbo` de NQ y MNQ no está aprobado y
+  espera la cifra de S2b.
+- **Research B:** el código está listo (detectores, conteo D2 y evaluador D3). Datos: OP-4 aprobada solo
+  para el paquete `rb` (≈ 41,89 USD); la descarga S5 la ejecuta el operador.
+
+**Siguiente, en orden:**
+1. **Operador:** S5 (descarga) → S6 (conteo D2) → subir `descarga_rb_2026-11.md`, `rb_conteo.md` y el
+   manifiesto.
+2. **Claude:** auditar los datos con `futures-data-audit` sobre el manifiesto y el conteo, y proponer K.
+3. **Operador:**
+   - confirmar en la web de CME las horas de GC (8:20 y 13:30 ET);
+   - fijar la comisión de MES y MGC (OP-7);
+   - fijar K y registrar FUT-RB-1.
+4. **D3**, evaluación única: solo con la aprobación explícita del operador en esa sesión (AGENTS.md).
