@@ -40,7 +40,7 @@ Cuadra con el conteo:
 ## 4. Propuesta
 
 **K = 1: solo RB-07-ES.** El t crítico es Φ⁻¹(1 − 0,05) = **1,645**, unilateral.
-- Las otras cuatro no llegan al n mínimo y **no se registran** (RB_spec §2: «no se registran»).
+- Las otras cuatro no llegan al n mínimo y **no se registran** (RB_spec §0 y §7: «no se registran»).
 - No propongo recalcular el n mínimo con el K resultante. Haría depender K de los conteos y abriría
   bifurcaciones: con K = 2, RB-08-ES pasaría por los pelos.
 - El placebo de RB-02 no aplica a RB-07.
