@@ -34,6 +34,16 @@ def make(qty=3, stop=20990.0):
 def test_rejects_non_sim_accounts(tmp_path):
     with pytest.raises(ValueError):
         NT8Bridge(tmp_path, nt_account="Lucid-12345", max_contracts=5)
+    with pytest.raises(ValueError):
+        NT8Bridge(tmp_path, nt_account="demo-live", max_contracts=5)
+
+
+def test_accepts_ninjatrader_demo_account(tmp_path):
+    bridge = NT8Bridge(tmp_path, nt_account="DEMO10109793", max_contracts=1)
+    i, res = make(qty=1)
+    assert bridge.submit(i, res).status == "queued_nt8"
+    payload = json.loads(next((tmp_path / "outbox").glob("*.json")).read_text(encoding="utf-8"))
+    assert payload["nt_account"] == "DEMO10109793"
 
 
 def test_writes_atomic_outbox_and_reads_ack(tmp_path):
@@ -62,5 +72,5 @@ def test_bridge_limits_and_rejections(tmp_path):
 
 def test_ninjascript_guards_present():
     cs = (Path(ROOT) / "integrations" / "nt8" / "TradingLabBridge.cs").read_text(encoding="utf-8")
-    assert "NO COMPILADO" in cs and "IsUnmanaged = true" in cs
-    assert 'StartsWith("Sim")' in cs and 'StartsWith("Playback")' in cs and "MaxContracts" in cs
+    assert "COMPILADO" in cs and "IsUnmanaged = true" in cs
+    assert 'StartsWith("Sim")' in cs and 'StartsWith("Playback")' in cs and 'StartsWith("DEMO")' in cs and "MaxContracts" in cs

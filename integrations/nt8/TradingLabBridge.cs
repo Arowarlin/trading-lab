@@ -1,8 +1,8 @@
-// TradingLabBridge.cs · FUT-J4 · NO COMPILADO NI PROBADO (escrito en un contenedor sin NinjaTrader).
-// Pendiente: compilar en NinjaTrader 8 (NinjaScript Editor) y probar SOLO en Sim101 o Playback.
+// TradingLabBridge.cs · FUT-J4 · COMPILADO en NinjaTrader 8.1.9.1 y probado en Playback101 (2026-11-28, FUT-J4b).
+// Solo cuentas de simulación: Sim*, Playback* o DEMO* (cuenta demo de la conexión «Simulation»).
 // Lee intents de <Documentos>\TradingLab\nt8_bridge\outbox, los envía con el enfoque NO gestionado
 // (SubmitOrderUnmanaged + stop y objetivo OCO) y escribe un ack en inbox. Rechaza cualquier cuenta que
-// no empiece por "Sim" o "Playback" y cualquier intent por encima de MaxContracts.
+// no empiece por "Sim", "Playback" o "DEMO" y cualquier intent por encima de MaxContracts.
 #region Using declarations
 using System;
 using System.IO;
@@ -42,8 +42,8 @@ namespace NinjaTrader.NinjaScript.Strategies
             else if (State == State.DataLoaded)
             {
                 string acct = Account.Name ?? "";
-                if (!(acct.StartsWith("Sim") || acct.StartsWith("Playback")))
-                    throw new Exception("TradingLabBridge solo funciona en cuentas Sim o Playback (cuenta: " + acct + ")");
+                if (!(acct.StartsWith("Sim") || acct.StartsWith("Playback") || acct.StartsWith("DEMO")))
+                    throw new Exception("TradingLabBridge solo funciona en cuentas Sim, Playback o DEMO (cuenta: " + acct + ")");
             }
         }
 

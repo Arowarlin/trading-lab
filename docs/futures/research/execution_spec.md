@@ -33,7 +33,7 @@ aprobación explícita del operador, y en esta fase se bloquea siempre.
 ```text
 señal (estrategia validada o en forward) → OrderIntent (sin enviar)
   → sizing (skill futures-risk-sizing; perfil ORPAE) → RiskCheck (R01…R16, todas)
-  → ok:     origin=automated   → ExecutionAdapter (paper | ProjectX demo | NT8 Sim101)
+  → ok:     origin=automated   → ExecutionAdapter (paper | ProjectX demo | NT8 Sim101/Playback101/DEMO)
             origin=semi_manual → Ticket (alerta + confirmación humana + registro manual del fill)
   → no ok:  rechazo con códigos; nada sale
   → ledger: intents, checks (con métricas), tickets, acks y fills; libro real separado del simulado (04 §9)
@@ -119,7 +119,7 @@ account_state(account_id) -> AccountState   # balance, equity, peak_eod, best_da
 | `PaperAdapter` | FUT-J1 | Fills simulados con las reglas de `RA_spec.md §4`. Sin red |
 | `TicketAdapter` | FUT-J2 | Genera el ticket (raíz, contrato, lado, contratos, entrada, stop, objetivo, hora límite, `risk_usd`) y lo envía por `lab alerts send`/Telegram. Espera la confirmación humana; el fill lo registra la persona. Caduca al llegar a `last_entry` |
 | `ProjectXAdapter` | FUT-J3 | Envuelve `execution/projectx.py` sin modificarlo. Primero dry-run; la prueba en la demo de TopstepX la autoriza el operador |
-| `NT8Bridge` | FUT-J4 | Python escribe el intent en JSON en una carpeta de intercambio; una estrategia NinjaScript **no gestionada** (`SubmitOrderUnmanaged`/`ChangeOrder`/`CancelOrder`) lo lee y lo envía **solo a Sim101 o Playback**, y escribe acks y fills. La NinjaScript tiene su propio límite de contratos (defensa en profundidad) |
+| `NT8Bridge` | FUT-J4 | Python escribe el intent en JSON en una carpeta de intercambio; una estrategia NinjaScript **no gestionada** (`SubmitOrderUnmanaged`/`ChangeOrder`/`CancelOrder`) lo lee y lo envía **solo a Sim101, Playback o la cuenta DEMO de la conexión «Simulation»** (NT 8.1.9 con inicio de sesión no tiene Sim101; decisión del operador 2026-11-28), y escribe acks y fills. La NinjaScript tiene su propio límite de contratos (defensa en profundidad) |
 
 ## 6. Vectores de prueba (exactos)
 
@@ -156,7 +156,7 @@ Comisiones de Topstep (ficha verificada): MNQ 0,61 y NQ 1,89 USD por lado. Slipp
 | FUT-J1 | `intent.py`, `riskcheck.py`, `PaperAdapter`, `config/futures/execution.yaml` | `src/tradinglab/futures/execution/{__init__,intent,riskcheck,paper}.py`, `config/futures/execution.yaml`, `tests/test_futures_execution.py` | A1 (cargador de programas), A10 (escalado y `compliance`) | V1-V16 exactos y la propiedad |
 | FUT-J2 | `TicketAdapter` y ledger de intents, checks y tickets | `.../ticket.py`, `.../ledger.py`, tests | J1 | ticket caducado a `last_entry`; el fill manual queda en el libro real, nunca en el simulado |
 | FUT-J3 | `ProjectXAdapter` (envoltorio, dry-run) | `.../projectx_adapter.py`, tests | J1 | sin red en los tests; `live_blocked` |
-| FUT-J4 | `NT8Bridge` + NinjaScript no gestionada solo para Sim101/Playback | `.../nt8_bridge.py`, `integrations/nt8/TradingLabBridge.cs` (nuevo), tests de Python | J1 | la NinjaScript rechaza cuentas que no sean Sim; límite de contratos propio |
+| FUT-J4 | `NT8Bridge` + NinjaScript no gestionada solo para Sim101/Playback/DEMO | `.../nt8_bridge.py`, `integrations/nt8/TradingLabBridge.cs` (nuevo), tests de Python | J1 | la NinjaScript rechaza cuentas que no sean Sim/Playback/DEMO; límite de contratos propio |
 
 El prompt pegable de FUT-J1 se escribe cuando A1 esté cerrada, porque usa su `Program` real.
 

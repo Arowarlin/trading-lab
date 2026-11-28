@@ -1,4 +1,4 @@
-"""Prueba de humo del puente NT8 (FUT-J4) en el PC del operador: SOLO Sim101/Playback, 1 MNQ.
+"""Prueba de humo del puente NT8 (FUT-J4) en el PC del operador: SOLO Sim101/Playback101/DEMO, 1 MNQ.
 
 Requisitos: NinjaTrader 8 abierto, TradingLabBridge compilado y activo en un gráfico de MNQ con la cuenta
 Sim101, BridgeDir = <repo>/data/futures/nt8_bridge y MaxContracts = 1.
@@ -60,7 +60,7 @@ def main() -> None:
             print(json.dumps(ack, ensure_ascii=False))
             return
         time.sleep(1)
-    raise SystemExit("sin ack: ¿la estrategia TradingLabBridge está activa en Sim101 con ese BridgeDir?")
+    raise SystemExit("sin ack: ¿la estrategia TradingLabBridge está activa en esa cuenta (Sim/Playback/DEMO) con ese BridgeDir?")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """``NT8Bridge``: intercambio por ficheros con una estrategia NinjaScript (execution_spec.md §5) — FUT-J4.
 
 Python escribe cada intent APROBADO en ``outbox/<intent_id>.json``; la estrategia
-``integrations/nt8/TradingLabBridge.cs`` lo lee, lo envía SOLO a una cuenta Sim/Playback y escribe
+``integrations/nt8/TradingLabBridge.cs`` lo lee, lo envía SOLO a una cuenta Sim/Playback/DEMO y escribe
 ``inbox/<intent_id>.ack.json``. Nada de live: el puente rechaza cuentas que no sean de simulación y la
 NinjaScript lo vuelve a comprobar (defensa en profundidad), con su propio límite de contratos.
 """
@@ -19,7 +19,8 @@ from .paper import Ack
 from .riskcheck import RiskResult
 
 BRIDGE_DIR = ROOT / "data" / "futures" / "nt8_bridge"
-SIM_PREFIXES = ("Sim", "Playback")
+# DEMO: cuenta demo de la conexión «Simulation» de NT 8.1.9 con inicio de sesión (sin Sim101). Papel.
+SIM_PREFIXES = ("Sim", "Playback", "DEMO")
 
 
 class NT8Bridge:
@@ -27,7 +28,7 @@ class NT8Bridge:
 
     def __init__(self, root: str | Path = BRIDGE_DIR, *, nt_account: str, max_contracts: int):
         if not nt_account.startswith(SIM_PREFIXES):
-            raise ValueError("el puente solo admite cuentas Sim o Playback de NinjaTrader")
+            raise ValueError("el puente solo admite cuentas Sim, Playback o DEMO de NinjaTrader")
         self.outbox = Path(root) / "outbox"
         self.inbox = Path(root) / "inbox"
         self.outbox.mkdir(parents=True, exist_ok=True)
