@@ -117,8 +117,10 @@ queda fuera de la muestra.
   Los precios ya son los de cotización (spread incluido). El estrés añade ticks a los precios.
 - **Filtro de coste (ex ante):** con `coste_R = (2·0,75 + 2·0,50) / (|entrada − stop|·2) > 0,30`
   (stop < 4,2 puntos), no se opera y se cuenta.
-- **Comisión:** 0,75 USD por lado en MNQ (dato del operador, 2026-11-25). OP-7 debe aclarar si incluye
-  exchange, clearing y NFA. Si no los incluye, se suman **antes** de registrar.
+- **Coste:** 0,75 USD por lado en MNQ.
+  - OP-7 (2026-11-28) lo reclasifica como **supuesto conservador all-in del laboratorio** (origen: forward
+    NQF). No es la tarifa de TopstepX, que es 0,61 all-in: 0,25 de comisión, 0,35 de bolsa y 0,01 de NFA.
+  - FUT-RA-1 mantiene 0,75 por ser más conservador, y el informe dará también el resultado con 0,61.
 
 | Stop | MNQ, 1 tick por lado | MNQ, 2 ticks por lado | NQ, solo slippage | NQ con el todo incluido de Tradeify (5,76 USD ida y vuelta) |
 |---:|---:|---:|---:|---:|

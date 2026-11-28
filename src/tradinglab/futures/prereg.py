@@ -31,6 +31,7 @@ FROZEN: dict[str, tuple[dict[str, str], ...]] = {
         {"path": "docs/futures/research/RB_spec.md", "from": "## 4.", "to": "## 9."},
         {"path": "src/tradinglab/futures/research_b.py"},
         {"path": "src/tradinglab/futures/rb_count.py"},
+        {"path": "config/futures/fees.yaml"},
     ),
     "FUT-RA-1": (
         {"path": "docs/futures/research/RA_spec.md", "from": "## 3.", "to": "## 8."},

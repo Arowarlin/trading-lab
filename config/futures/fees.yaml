@@ -1,0 +1,29 @@
+# Tarifas de futuros por FIRMA, PLATAFORMA, INSTRUMENTO y VIGENCIA (OP-7, decisión del operador, 2026-11-28).
+# Importes en USD por contrato y POR LADO. all_in = commission + exchange_fee + nfa_fee: se comprueba al cargar.
+# TopstepX no separa un cargo de clearing: no se añade ninguno (no duplicar cargos).
+# Una tarifa solo vale para su firma y su plataforma: NO se aplica a NinjaTrader Brokerage ni a otras firmas.
+version: "2026-11-28.1"
+previous_version:
+  id: "antes de OP-7"
+  note: >-
+    MNQ 0,75 por lado en execution.yaml (lab_commission_per_side, 'assumed', dato del operador del forward NQF,
+    2026-11-25, sin desglose); MES y MGC Sin datos; programa Topstep con MNQ 0,61 y NQ 1,89 all-in (FUT-A1b).
+schedules:
+  - {firm: topstep, platform: topstepx, instrument: MES, commission: 0.25, exchange_fee: 0.35, nfa_fee: 0.01,
+     all_in: 0.61, effective_from: "2026-11-28", verified_on: "2026-11-28", verified_by: operador,
+     source: "https://help.topstep.com/en/articles/8284213-topstepx-commissions-and-fees"}
+  - {firm: topstep, platform: topstepx, instrument: MGC, commission: 0.25, exchange_fee: 0.70, nfa_fee: 0.01,
+     all_in: 0.96, effective_from: "2026-11-28", verified_on: "2026-11-28", verified_by: operador,
+     source: "https://help.topstep.com/en/articles/8284213-topstepx-commissions-and-fees"}
+  - {firm: topstep, platform: topstepx, instrument: MNQ, commission: 0.25, exchange_fee: 0.35, nfa_fee: 0.01,
+     all_in: 0.61, effective_from: "2026-11-28", verified_on: "2026-11-28", verified_by: operador,
+     source: "https://help.topstep.com/en/articles/8284213-topstepx-commissions-and-fees"}
+# effective_from = fecha de verificación: la fecha de entrada en vigor publicada por la firma es Sin datos.
+lab_assumptions:
+  - instrument: MNQ
+    all_in: 0.75
+    classification: "supuesto conservador all-in del laboratorio (mayor que TopstepX 0,61)"
+    origin: "dato del operador para el forward NQF, 2026-11-25, sin desglose"
+    used_in: ["paper sin tarifa verificada (execution.yaml)", "FUT-RA-1 (RA_spec §4, research_a_eval)",
+              "simulaciones de riesgo anteriores a OP-7 (risk/sim, propfirms_2026-11/sim)"]
+    not: "tarifa oficial de TopstepX"

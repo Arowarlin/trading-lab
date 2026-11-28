@@ -74,7 +74,8 @@ micro_eq  = qty·micro_equivalent(root)                                        (
 
 - Una orden `market` usa como `entry` el último precio de referencia que se pasa al control.
 - Si la comisión del programa es `sin_datos`:
-  - **en paper**, se usa la del laboratorio (MNQ 0,75 por lado, dato del operador) y se marca
+  - **en paper**, se usa el supuesto conservador del laboratorio (MNQ 0,75 por lado; no es la tarifa de
+    TopstepX, OP-7) y se marca
     `cost_assumed = True`;
   - en un adaptador conectado a una firma, se **bloquea** (R15).
 

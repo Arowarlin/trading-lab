@@ -117,6 +117,11 @@ El veredicto de una prueba `parcial` siempre se publica con su etiqueta. Nunca s
 - **Sesión NY:**
   - ES: 9:30-16:00. Cierre forzado al cierre de la vela 15:54, es decir, 15:55, como en NQF.
   - GC: 8:20-13:30. Cierre forzado a las 13:25.
+  - **Globex de GC, verificado por el operador el 2026-11-28** (cmegroup.com, especificaciones de Gold):
+    de domingo a viernes, 18:00-17:00 ET, con pausa diaria de 17:00 a 18:00 ET. La nocturna de RB-04 empieza
+    a las 18:00, como la reapertura de Globex. Las horas van en ET con `zoneinfo`, que gestiona el cambio de
+    horario. No se confunde Globex con ClearPort.
+  - Ese horario de Globex **no** confirma las dos horas que usan RB-02-GC y RB-04-GC.
   - La hora de apertura de COMEX y de la liquidación del oro (8:20 y 13:30 ET) es **No verificada**:
     se confirma con la documentación de CME antes de registrar. Si no coincide, la hipótesis de GC se
     reescribe **antes** de ver datos.
@@ -149,9 +154,9 @@ El veredicto de una prueba `parcial` siempre se publica con su etiqueta. Nunca s
 
 | Contrato | Tick | Valor del tick | USD/punto | Comisión por lado | Estado |
 |---|---:|---:|---:|---|---|
-| MES | 0,25 | 1,25 | 5 | **Sin datos** | especificación conocida (CME), se confirma con `definition` |
-| MGC | 0,10 | 1,00 | 10 | **Sin datos** | ídem |
-| MNQ | 0,25 | 0,50 | 2 | 0,75 USD (dato del operador, 2026-11-25, NQF) | ídem |
+| MES | 0,25 | 1,25 | 5 | **0,61 USD all-in TopstepX** (0,25 + bolsa 0,35 + NFA 0,01; OP-7, 2026-11-28) | especificación conocida (CME), se confirma con `definition` |
+| MGC | 0,10 | 1,00 | 10 | **0,96 USD all-in TopstepX** (0,25 + bolsa 0,70 + NFA 0,01; OP-7) | ídem |
+| MNQ | 0,25 | 0,50 | 2 | 0,61 USD all-in TopstepX (OP-7); 0,75 es un supuesto conservador del laboratorio, no la tarifa de TopstepX | ídem |
 | ES / GC / NQ | 0,25 / 0,10 / 0,25 | 12,50 / 10 / 5 | 50 / 100 / 20 | **Sin datos** | solo informativo |
 
 - **Base:** costes del micro (MES, MGC), que es lo que se opera en prop con riesgo pequeño, con
@@ -160,10 +165,14 @@ El veredicto de una prueba `parcial` siempre se publica con su etiqueta. Nunca s
   1,5 (informativo).
 - **Comisiones de las firmas:** Topstep y otras son **Sin datos** (`config/propfund/costs.yaml:139-140`).
   El motor EV las aplica aparte.
-- **Bloqueo:** la prueba de MES y MGC no se registra hasta que el operador fije su comisión, como hizo
-  con MNQ.
+- **OP-7 (2026-11-28), resuelta.** La base de FUT-RB-1 es la tarifa all-in de TopstepX por lado más
+  1 tick por lado (`config/futures/fees.yaml`, congelado en el registro).
+  - Esa tarifa no se aplica a otras firmas ni a NinjaTrader Brokerage: allí el motor EV usa la suya.
+  - El estrés del criterio (b) sigue siendo 2 ticks por lado.
 
-**Coste en R** (1 tick por lado, solo slippage; la comisión se suma cuando exista):
+**Coste en R, versión anterior a OP-7** (1 tick por lado, solo slippage; se conserva). La versión con la tarifa
+de TopstepX está en `evidencia/OP7_costes_2026-11-28.md`. Por ejemplo, MES con stop de 3 pt pasa de 0,167 R a
+0,248 R, justo por debajo del filtro de 0,25 R.
 
 | Stop | MES (5 USD/pt) | MGC (10 USD/pt) |
 |---|---:|---:|

@@ -206,9 +206,11 @@ def test_paper_adapter_only_accepts_ok():
 @given(st.sampled_from(["MNQ", "NQ", "MES", "ES"]), st.integers(1, 30), st.integers(1, 200), st.floats(0, 60))
 def test_property_risk_and_contract_cap(root, qty, stop_ticks, open_eq):
     i = intent(root=root, qty=qty, entry=5000.0, stop=5000.0 - stop_ticks * 0.25)
-    if root in ("MES", "ES"):
-        assert "cost_unknown" in check(i, TOPSTEP, acc(), ctx(), CFG).reasons   # sin comisión ni dato del laboratorio
+    if root == "ES":     # OP-7 (2026-11-28) fijó MES, MGC y MNQ de TopstepX; ES sigue sin tarifa → se bloquea
+        assert "cost_unknown" in check(i, TOPSTEP, acc(), ctx(), CFG).reasons
         return
+    if root == "MES":    # antes de OP-7 era cost_unknown; ahora coste verificado 2·0,61 + 2 ticks de deslizamiento
+        assert i.cost_usd == pytest.approx(qty * (2 * 0.61 + 2 * 1.25)) and not i.cost_assumed
     assert i.risk_usd >= i.cost_usd > 0
     res = check(i, TOPSTEP, acc(open_micro_eq=open_eq), ctx(), CFG)
     if open_eq + i.micro_eq > 50 + 1e-9:

@@ -14,8 +14,8 @@ Lecturas fijadas aquí, antes de ver datos:
   anterior.
 * **D-3:** festivos y cierres anticipados del calendario CME de índices (`discovery.calendars`), también
   para GC: el calendario propio de COMEX es **Sin datos**.
-* **Coste:** MES y MGC con 1 tick por lado; la comisión de los micros es **Sin datos** (OP-7), así que el
-  filtro de coste se cuenta SIN comisión y el informe lo dice.
+* **Coste (OP-7, 2026-11-28):** MES y MGC con la tarifa all-in de TopstepX por lado (MES 0,61; MGC 0,96;
+  ``config/futures/fees.yaml``) más 1 tick por lado. La tarifa de otra firma o plataforma no se mezcla.
 * Orden de exclusión, una sola vez por evento: D-3 → D-2 → D-1 → stop < 2 ticks → filtro de coste.
 """
 
@@ -28,15 +28,22 @@ from pathlib import Path
 import pandas as pd
 
 from ..discovery.calendars import CME, early_close_hhmm, is_holiday
+from .fees import fee_for, load_fees
 from .research_b import Event, Spec, cost_r, detect, evaluate_events
 
 NY = "America/New_York"
 OOS2_START = pd.Timestamp("2024-01-01", tz=NY)
 FAMILY = (("RB-02", "ES"), ("RB-02", "GC"), ("RB-04", "GC"), ("RB-07", "ES"), ("RB-08", "ES"))
-SPECS = {  # costes del micro (RB_spec §5); comisión Sin datos → 0 y se avisa
-    "ES": Spec(tick=0.25, point_value=5.0, tick_value=1.25, commission_side=0.0),
-    "GC": Spec(tick=0.10, point_value=10.0, tick_value=1.00, commission_side=0.0),
-}
+# Costes del micro (RB_spec §5): (micro, tick, USD/punto, USD/tick) y la tarifa TopstepX vigente en esta fecha.
+RB_COST = {"ES": ("MES", 0.25, 5.0, 1.25), "GC": ("MGC", 0.10, 10.0, 1.00)}
+RB_FEES_ON = date(2026, 11, 28)
+
+
+def spec_for(root: str) -> Spec:
+    """Spec de costes de la prueba: micro + tarifa all-in de TopstepX por lado (OP-7)."""
+    micro, tick, pv, tv = RB_COST[root]
+    fee = fee_for(load_fees(), firm="topstep", platform="topstepx", instrument=micro, on=RB_FEES_ON)
+    return Spec(tick=tick, point_value=pv, tick_value=tv, commission_side=fee.all_in)
 WINDOWS: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("RB-02", "ES"): (("09:30", "10:29"),),
     ("RB-02", "GC"): (("08:20", "09:19"),),
@@ -120,7 +127,7 @@ def count_test(bars: pd.DataFrame, hypothesis: str, root: str) -> pd.DataFrame:
 def classify_events(bars: pd.DataFrame, hypothesis: str, root: str,
                     flags: pd.DataFrame | None = None) -> list[tuple[Event, str]]:
     """Cada evento con UNA etiqueta: d3, d2, d1, stop_lt_2_ticks, cost_filter o tradable (en ese orden)."""
-    spec = SPECS[root]
+    spec = spec_for(root)
     if flags is None:
         flags = session_flags(bars, WINDOWS[(hypothesis, root)])
     out = []
@@ -152,7 +159,7 @@ def evaluate_test(bars_raw: pd.DataFrame, hypothesis: str, root: str, *, t_crit:
     """FUT-D3 de una prueba: EXACTAMENTE los eventos operables del conteo D2 (mismas exclusiones)."""
     bars = to_ny(bars_raw)
     evs = [ev for ev, status in classify_events(bars, hypothesis, root) if status == "tradable"]
-    res = evaluate_events(evs, bars, SPECS[root], t_crit=t_crit, split=SPLIT_C, mu_star_r=mu_star_r)
+    res = evaluate_events(evs, bars, spec_for(root), t_crit=t_crit, split=SPLIT_C, mu_star_r=mu_star_r)
     return {"test": f"{hypothesis}-{root}", "tradable_events": len(evs), **res}
 
 
@@ -205,7 +212,8 @@ def to_markdown(counts: dict[tuple[str, str], pd.DataFrame], contam: pd.DataFram
     lines = [f"# FUT-D2 · Conteo de FUT-RB-1 sin desenlaces ({today.isoformat()})", "",
              "- Muestra: hasta 2023-12-31 (el OOS-2 está sellado y no se ha leído).",
              "- **Sin desenlaces:** ni P&L, ni R, ni salidas, ni objetivos, ni stops tocados.",
-             "- El filtro de coste va **sin comisión** de MES/MGC (OP-7 pendiente): con comisión, `tradable` baja.",
+             "- Filtro de coste con la tarifa all-in de TopstepX (OP-7): MES 0,61 y MGC 0,96 USD por lado, más 1 "
+             "tick por lado (`config/futures/fees.yaml`).",
              f"- n mínimo para registrar una prueba: **{N_MIN}** eventos operables (RB_spec §7).", "",
              "| Prueba | Sesiones | Válidas | Excl. D-1/D-2/D-3 | Cobertura mín. % | Eventos | Stop < 2 ticks | "
              "Coste | Operables | ¿n mínimo? |",

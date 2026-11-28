@@ -3,9 +3,11 @@
 buffer: 0.10                     # colchón frente al MLL y la DLL (fijado en la especificación)
 entry_margin_minutes: 5          # última entrada = min(última entrada de la firma, flat_by − 5 min)
 default_slippage_ticks: 1
-# Comisión del laboratorio para PAPER cuando el programa no la tiene verificada (se marca cost_assumed).
+# Coste del laboratorio para PAPER cuando el programa no tiene tarifa verificada (se marca cost_assumed).
+# OP-7 (2026-11-28): 0,75 es un SUPUESTO CONSERVADOR all-in del laboratorio (origen: forward NQF, 2026-11-25),
+# NO la tarifa de TopstepX (MNQ 0,61 all-in, config/futures/fees.yaml). Valor sin cambios: no altera resultados.
 lab_commission_per_side:
-  MNQ: {value: 0.75, status: assumed, note: "dato del operador, 2026-11-25"}
+  MNQ: {value: 0.75, status: assumed, note: "supuesto conservador all-in del laboratorio; no es tarifa de TopstepX"}
 # Firmas `conditional` cuyas condiciones de automatización ha aceptado el operador por escrito (R03).
 firm_conditions_ack: []
 # Última entrada publicada por la firma, si es anterior a flat_by − margen (R08).

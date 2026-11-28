@@ -18,8 +18,8 @@ def norm_day(d: str, iid: int, *, drive: bool = True, skip: tuple[str, ...] = ()
     idx = pd.date_range(f"{d} 09:30", f"{d} 15:59", freq="min", tz=NY)
     df = pd.DataFrame({"open": 100.0, "high": 100.25, "low": 99.75, "close": 100.0, "volume": 10,
                        "instrument_id": iid}, index=idx)
-    if drive:   # 9:30 abre 100 y 9:34 cierra 101: largo en 9:35, stop bajo el mínimo 97,75 − 1 tick
-        df.loc[pd.Timestamp(f"{d} 09:31", tz=NY), ["low"]] = 97.75
+    if drive:   # 9:30 abre 100 y 9:34 cierra 101: largo en 9:35, stop bajo el mínimo 97,00 − 1 tick (3,25 pt)
+        df.loc[pd.Timestamp(f"{d} 09:31", tz=NY), ["low"]] = 97.0
         df.loc[pd.Timestamp(f"{d} 09:34", tz=NY), ["high", "close"]] = [101.0, 101.0]
     df = df.loc[~df.index.strftime("%H:%M").isin(skip)]
     return df.reset_index(names="ts_event").assign(ts_event=lambda f: f["ts_event"].dt.tz_convert("UTC"))
@@ -40,7 +40,7 @@ def test_rb02_es_counts_events_and_seals_oos2():
     assert df.loc[2023, "coverage_pct"] == 100.0
     assert ("RB-02", "GC") not in out                                 # GC sin barras: Sin datos
     md = rc.to_markdown(out, rc.contamination("no-existe.db"), today=date(2026, 11, 28))
-    assert "Sin datos: RB-02-GC, RB-04-GC" in md and "sin comisión" in md and "| RB-02-ES | 3 | 3 |" in md
+    assert "Sin datos: RB-02-GC, RB-04-GC" in md and "MES 0,61 y MGC 0,96" in md and "| RB-02-ES | 3 | 3 |" in md
 
 
 def test_d1_gap_d2_roll_and_d3_early_close():
@@ -78,3 +78,14 @@ def test_contamination_reads_only(tmp_path):
     with pytest.raises(sqlite3.OperationalError):
         ro.execute("DELETE FROM strategy_trials")
     ro.close()
+
+
+
+def test_cost_filter_uses_topstepx_all_in_fees():
+    """OP-7: MES 0,61 por lado. Stop de 2,5 pt: 2·(0,61+1,25)/(2,5·5) = 0,2976 > 0,25 → no se opera."""
+    assert rc.spec_for("ES").commission_side == 0.61 and rc.spec_for("GC").commission_side == 0.96
+    day = norm_day("2023-12-27", 7)
+    hhmm = day["ts_event"].dt.tz_convert(NY).dt.strftime("%H:%M")
+    day.loc[hhmm == "09:31", "low"] = 97.75                       # stop 97,50: 2,5 pt desde 100
+    df = rc.count_test(rc.to_ny(day), "RB-02", "ES")
+    assert (df.loc[2023, "events"], df.loc[2023, "cost_filter"], df.loc[2023, "tradable"]) == (1, 1, 0)

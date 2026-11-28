@@ -16,7 +16,8 @@ de MNQ (``quotes``: ``ts_event``, ``bid``, ``ask``, ``bid_size``, ``ask_size``) 
 * Latencia de estrés del criterio (c): ``L + 1 s`` (RA_spec §4 y §7: «latencia +1 s», es decir 1,5 s);
   ``L + 5 s`` solo se informa.
 * ``R_net = (dir·(salida − entrada)·2 − 2·comisión − 2·slip·tick·punto) / (|entrada − stop|·2)``, con
-  comisión 0,75 USD por lado (dato del operador, 2026-11-25; OP-7 pendiente).
+  coste 0,75 USD por lado: supuesto conservador all-in del laboratorio (OP-7, 2026-11-28: NO es la tarifa
+  de TopstepX, que es 0,61 all-in en MNQ; ``config/futures/fees.yaml``).
 
 El estrés de ``+1 tick por lado`` (criterio b) se aplica como coste sobre el riesgo base, igual que
 ``research_b.outcome(slip_ticks=1)``. Los tests usan cotizaciones y trades sintéticos: **no se ejecuta con

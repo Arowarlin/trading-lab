@@ -179,3 +179,11 @@ lee con navegador.
   - `scripts/futures_rb_eval.py` se niega si algo cambió después del registro, y reserva la lectura IS
     antes de calcular.
 - **FUT-RA-1** usa el mismo registro (§3-§7 de RA_spec y su código).
+
+**OP-7 resuelta (2026-11-28):**
+- Tarifas de TopstepX por lado en `config/futures/fees.yaml`: MES 0,61, MGC 0,96 y MNQ 0,61. El 0,75 de MNQ
+  queda como supuesto conservador del laboratorio.
+- FUT-RB-1 cuenta y evaluará con esas tarifas. El conteo hecho con la versión anterior (sin comisión) hay que
+  REPETIRLO.
+- D3 está aprobada por el operador, con condiciones: auditoría de datos, conteo con OP-7 y registro.
+- Las horas 8:20 y 13:30 de GC siguen sin verificar. Mientras tanto, RB-02-GC y RB-04-GC no se registran.
