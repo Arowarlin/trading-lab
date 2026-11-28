@@ -97,11 +97,12 @@ def simulate_fleet(program: Program, pool: list[DayPath], cfg: ProjectConfig, fl
         key = (slot if fleet.independent else 0, s)
         if key not in cache:
             src = idx_by_slot[slot] if fleet.independent else idx
-            if src.shape[1] < s + T:
-                src = np.concatenate([src, src[:, : s + T - src.shape[1]]], axis=1)   # cola reciclada
+            width = T + 40                     # el calendario local puede tener alguna sesión más que el global
+            while src.shape[1] < s + width:
+                src = np.concatenate([src, src[:, : s + width - src.shape[1]]], axis=1)   # cola reciclada
             start = cfg.start_date + timedelta(days=int(offsets[s]))
             res = simulate_project(program, pool, _account_cfg(cfg, start, max_h), n_paths=P, seed=0,
-                                   idx=src[:, s: s + T], daily=True)
+                                   idx=src[:, s: s + width], daily=True)
             pp = res["per_path"]
             local_T = pp["fees_daily"].shape[1]
             fees = np.zeros((P, T))
@@ -160,7 +161,7 @@ def simulate_fleet(program: Program, pool: list[DayPath], cfg: ProjectConfig, fl
             span = T - t
             cum_f[ok, t:] += acc["fees"][ok, :span]
             cum_r[ok, t:] += acc["recv"][ok, :span]
-            end = np.where(acc["end"] >= 0, t + acc["end"], T - 1)
+            end = np.minimum(np.where(acc["end"] >= 0, t + acc["end"], T - 1), T - 1)
             rows = np.flatnonzero(ok)
             active_d[rows, t] += 1
             np.add.at(active_d, (rows, end[rows] + 1), -1)

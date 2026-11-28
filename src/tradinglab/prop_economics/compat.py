@@ -61,3 +61,35 @@ def verdict(firm: dict, program: Program, profile: StrategyProfile, platform_sup
     if conditions:
         return "con_condiciones", conditions
     return "compatible", []
+
+
+def fleet_verdict(firm: dict, program: Program, *, n_accounts: int, same_strategy: bool, automated: bool,
+                  risk_fraction_mll: float) -> tuple[str, list[str]]:
+    """Compatibilidad de una CARTERA de cuentas en un programa (risk/05 §4, FUT-F6). Silencio ≠ permiso.
+
+    * ``max_accounts`` verificado y superado → incompatible; Sin datos → condición.
+    * La misma estrategia en varias cuentas automáticas exige copiador permitido entre cuentas propias.
+    * Riesgo por operación ≥ 50 % del MLL: Sin datos sobre la revisión de retiros por operativa «todo o nada».
+    * Nunca cobertura entre cuentas.
+    """
+    reasons: list[str] = []
+    conditions: list[str] = ["sin cobertura entre cuentas (mismo instrumento en sentidos opuestos)"]
+    ma = program.phases.funded.max_accounts if program.phases.funded is not None else None
+    if ma is None or ma.value is None:
+        conditions.append("máximo de cuentas financiadas: Sin datos")
+    elif ma.status in {"verified", "verified_repo"} and n_accounts > int(ma.value):
+        reasons.append(f"{n_accounts} cuentas > máximo {int(ma.value)} (phases.funded.max_accounts)")
+    elif n_accounts > int(ma.value):
+        conditions.append(f"{n_accounts} cuentas > máximo {int(ma.value)} sin verificar")
+    if same_strategy and automated and n_accounts > 1:
+        policy = (firm.get("copier") or {}).get("policy", "unverified")
+        if policy in {"prohibited", "prohibited_shared"}:
+            conditions.append(f"copiador {policy}: misma estrategia solo con una instancia propia por cuenta")
+        elif policy in {"unverified", "own_accounts_manual"}:
+            conditions.append(f"copiador {policy}: la misma estrategia automática en varias cuentas no está verificada")
+    if risk_fraction_mll >= 0.5:
+        conditions.append("riesgo por operación ≥ 50 % del MLL: Sin datos sobre la revisión de retiros por "
+                          "operativa «todo o nada» (verificar con la firma)")
+    if reasons:
+        return "incompatible", reasons + conditions
+    return "con_condiciones", conditions

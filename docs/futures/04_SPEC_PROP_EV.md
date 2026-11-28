@@ -235,6 +235,21 @@ Cada probabilidad se presenta en dos columnas: **observada** (libro real, §9; "
 `EV_conservador(180) > 0`, `P(ruina) < 5 %` con el bankroll dado, ninguna regla caducada (ADR-F09) y el
 error MC dentro de §6.5.
 
+### 7.4 Métricas de CARTERA (ADR-F11; `prop_economics/fleet.py`, `betting.py`, `stopping.py`)
+
+Por horizonte (6, 12, 24 meses = 182, 365, 730 días naturales), con tesorería común:
+
+| Grupo | Métricas |
+|---|---|
+| Valor | EV neto de la cartera, EE, mediana, P5, P95, P(neto > 0), retiros recibidos, tarifas |
+| Cuentas | compradas, que cobran, fracción perdida (solo se informa: no descarta), P(pérdida total) |
+| Apuesta por cuenta | π, m, c, π* = c/m, b = m/c − 1, Kelly exterior f*, mediana del primer retiro |
+| Capital y riesgo | capital P95 (salida acumulada máxima), P(ruina del bankroll), P(parada bayesiana), crecimiento E[ln(1 + S/W)], ROC = EV / capital P95 |
+| Exposición | cuentas activas a la vez y exposición máxima = activas × riesgo por cuenta |
+
+**Decisión:** `allocate.select_portfolio` (D1-D5 con Pareto). D1 se evalúa con la ventaja en su COTA
+INFERIOR. Los umbrales están en `config/prop_economics/portfolio_profiles.yaml` y los fija el operador.
+
 ## 8. Esquema YAML del programa
 
 `config/prop_economics/programs/<firma>_<programa>_<tamaño>.yaml` (clave de enlace: `firm_id` de

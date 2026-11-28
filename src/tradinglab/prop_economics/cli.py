@@ -242,3 +242,91 @@ def ranking() -> None:
                       "—" if r["provisional"] is None else f"{r['provisional']:.2f}", ", ".join(r["missing"]) or "—")
     console.print(table)
     console.print(f"fuente: {s['source']}")
+
+
+# ------------------------------------------------------------------ cartera (risk/05) — FUT-F7
+
+PROFILES_PATH = ROOT / "config" / "prop_economics" / "portfolio_profiles.yaml"
+
+
+def load_portfolio_profiles(path: Path = PROFILES_PATH) -> dict:
+    import yaml
+
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+@app.command("fleet")
+def fleet(
+    program: str = typer.Option(..., help="program_id"),
+    pool: Path = typer.Option(None, help="Pool JSONL de días reales"),
+    synthetic_mu: float = typer.Option(None, help="HIPOTÉTICO: ventaja bruta en R del pool sintético"),
+    rr: float = typer.Option(1.5), risk: float = typer.Option(50.0, help="Sintético: riesgo por contrato (USD)"),
+    cost: float = typer.Option(2.22), days: int = typer.Option(1000),
+    profiles: str = typer.Option("all", help="Perfil de portfolio_profiles.yaml o 'all'"),
+    n: int = typer.Option(None, help="Cuentas a la vez (por defecto, n_max del perfil)"),
+    bankroll: float = typer.Option(5000.0), independent: bool = typer.Option(False, help="Estrategias independientes"),
+    launch_spacing: int = typer.Option(0), replace_every: int = typer.Option(5),
+    stop_pi_star: float = typer.Option(None, help="Parada bayesiana: π* (break-even)"),
+    paths: int = typer.Option(2000), seed: int = typer.Option(13),
+    assume: list[str] = typer.Option([]), assume_processing_days: int = typer.Option(None),
+    out: Path = typer.Option(None, help="JSON con las filas y la selección"),
+) -> None:
+    """Cartera de cuentas con tesorería común: 6/12/24 m, Kelly exterior y selección D1-D5 (HIPOTÉTICO si sintético)."""
+    from .allocate import fleet_row, select_portfolio
+    from .betting import bet_stats
+    from .fleet import FleetConfig, simulate_fleet
+
+    prog = load_program(PROGRAMS_DIR / f"{program}.yaml")
+    if (pool is None) == (synthetic_mu is None):
+        raise typer.BadParameter("usa --pool o --synthetic-mu (uno de los dos)")
+    days_pool = load_pool(pool) if pool else synthetic_pool(mu_gross_r=synthetic_mu, rr=rr, risk_usd=risk,
+                                                            cost_rt=cost, n_days=days, seed=seed)
+    label = "REAL" if pool else f"HIPOTÉTICO (pool sintético, μ bruta {synthetic_mu:+.2f} R)"
+    conf = load_portfolio_profiles()
+    names = list(conf["profiles"]) if profiles == "all" else [profiles]
+    rows, details = [], {}
+    for name in names:
+        pr = conf["profiles"][name]
+        sizing = SizingPolicy("fixed", risk + cost, risk_usd=float(pr["risk_usd"]))
+        cfg = ProjectConfig(contracts_eval=1, contracts_funded=1, budget=0.0, start_date=_today(),
+                            assume=_assume(assume), assume_processing_days=assume_processing_days, sizing=sizing)
+        k = n or int(pr["n_max"])
+        one = simulate_fleet(prog, days_pool, cfg, FleetConfig(n_slots=1, bankroll=1e9, replace=False),
+                             n_paths=paths, seed=seed, mean_block=1.0)
+        pp = one["per_path"]
+        bs = bet_stats(pp["cum_received"][:, -1], pp["cum_fees"][:, -1])
+        stake = (k if not independent else 1) * bs.c / bankroll
+        within = bs.kelly > 0 and stake <= float(pr["kappa"]) * bs.kelly
+        fl = FleetConfig(n_slots=k, bankroll=bankroll, launch_spacing=launch_spacing, replace=bool(pr["replace"]),
+                         replace_every=replace_every, independent=independent, stop_pi_star=stop_pi_star)
+        res = simulate_fleet(prog, days_pool, cfg, fl, n_paths=paths, seed=seed, mean_block=1.0)
+        r = fleet_row(name, res, within_kelly=within)
+        r.update(n=k, pi=bs.pi, m=bs.m, c=bs.c, pi_star=bs.pi_star, kelly=bs.kelly, eps=pr["eps_total_loss"])
+        rows.append(r)
+        details[name] = {h: v for h, v in res["horizons"].items()}
+    table = Table("perfil", "N", "π", "π*", "f* Kelly", "EV 6m", "EV 12m", "EV 24m", "mediana 12m", "P(>0) 12m",
+                  "% perdidas", "P(pérdida total)", "capital P95", "ROC", "g(W)")
+    for r in rows:
+        d = details[r["name"]]
+        table.add_row(r["name"], str(r["n"]), f"{r['pi']:.3f}", f"{r['pi_star']:.3f}", f"{r['kelly']:.3f}",
+                      f"{d[182]['ev']:.0f}", f"{r['ev12']:.0f}±{d[365]['se']:.0f}", f"{r['ev24']:.0f}",
+                      f"{d[365]['median']:.0f}", f"{d[365]['p_net_pos']:.2f}", f"{100 * r['lost_fraction12']:.0f} %",
+                      f"{r['p_total_loss12']:.2f}", f"{r['capital_p95']:.0f}",
+                      "—" if r["roc12"] is None else f"{r['roc12']:.2f}", f"{r['growth12']:.3f}")
+    console.print(f"[bold]{prog.program_id}[/bold] · {label} · bankroll {bankroll:.0f} USD · "
+                  f"{'independientes' if independent else 'misma estrategia'}")
+    console.print(table)
+    roc_min = float(conf["roc_min"]["value"])
+    verdicts = {}
+    for r in rows:
+        sel = select_portfolio([r], roc_min=roc_min, eps_total_loss=float(r["eps"]))
+        verdicts[r["name"]] = sel["discarded"][0][1] if sel["discarded"] else ["admisible"]
+    best = select_portfolio([r for r in rows if verdicts[r["name"]] == ["admisible"]], roc_min=roc_min)
+    for name, why in verdicts.items():
+        console.print(f"  {name}: {'; '.join(why)}")
+    console.print(f"Elegida (D1-D5): {best['chosen']['name'] if best['chosen'] else 'ninguna → no comprar'}")
+    console.print("Expectativa positiva ≠ garantía. Nada de esto autoriza comprar cuentas ni operar en real.")
+    if out:
+        out.write_text(json.dumps({"label": label, "rows": rows, "horizons": {k: {str(h): v for h, v in d.items()}
+                                   for k, d in details.items()}, "selection": best, "verdicts": verdicts},
+                                  ensure_ascii=False, indent=1, default=str), encoding="utf-8")

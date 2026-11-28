@@ -119,3 +119,14 @@ def test_synthetic_pool_edge_is_exactly_nominal():
     for seed in (1, 13, 99):
         st = pool_stats(synthetic_pool(mu_gross_r=0.13, rr=1.5, risk_usd=50.0, cost_rt=2.22, n_days=1000, seed=seed))
         assert abs(st["mean_net"] - (0.13 * 50 - 2.22)) < 0.07     # solo el redondeo de p·n
+
+def test_fleet_command_selects_with_d1_d5(tmp_path):
+    out = tmp_path / "fleet.json"
+    r = runner.invoke(app, ["fleet", "--program", "topstep_50k_combine_xfa", "--synthetic-mu", "0.13", "--days", "300",
+                            "--profiles", "agresivo", "--n", "2", "--paths", "60", "--assume-processing-days", "3",
+                            "--out", str(out)])
+    assert r.exit_code == 0, r.output
+    assert "HIPOTÉTICO" in r.output and "Elegida (D1-D5)" in r.output and "garantía" in r.output
+    data = json.loads(out.read_text(encoding="utf-8"))
+    (row,) = data["rows"]
+    assert row["name"] == "agresivo" and row["n"] == 2 and set(data["horizons"]["agresivo"]) == {"182", "365", "730"}
