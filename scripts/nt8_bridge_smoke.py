@@ -58,9 +58,19 @@ def main() -> None:
         ack = bridge.read_ack(intent.intent_id)
         if ack is not None:
             print(json.dumps(ack, ensure_ascii=False))
+            break
+        time.sleep(1)
+    else:
+        raise SystemExit("sin ack: ¿la estrategia TradingLabBridge está activa en esa cuenta (Sim/Playback/DEMO) con ese BridgeDir?")
+    if ack.get("status") != "submitted_sim":
+        return
+    while time.time() < deadline + args.timeout:
+        fill = bridge.read_fill(intent.intent_id)
+        if fill is not None:
+            print(json.dumps(fill, ensure_ascii=False))
             return
         time.sleep(1)
-    raise SystemExit("sin ack: ¿la estrategia TradingLabBridge está activa en esa cuenta (Sim/Playback/DEMO) con ese BridgeDir?")
+    print("ack sin fill.json: revisa en NinjaTrader si la entrada se llenó y si hay stop/objetivo")
 
 
 if __name__ == "__main__":

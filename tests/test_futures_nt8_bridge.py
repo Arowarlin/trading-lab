@@ -59,6 +59,11 @@ def test_writes_atomic_outbox_and_reads_ack(tmp_path):
     assert bridge.read_ack(i.intent_id) is None
     (tmp_path / "inbox" / f"{i.intent_id}.ack.json").write_text('{"status": "submitted_sim"}', encoding="utf-8")
     assert bridge.read_ack(i.intent_id) == {"status": "submitted_sim"}
+    assert bridge.read_fill(i.intent_id) is None
+    (tmp_path / "inbox" / f"{i.intent_id}.fill.json").write_text(
+        '{"status": "filled_sim", "fill_price": 21001.5, "stop_price": 20991.5, "target_price": 21016.5}',
+        encoding="utf-8")
+    assert bridge.read_fill(i.intent_id)["stop_price"] == 20991.5
 
 
 def test_bridge_limits_and_rejections(tmp_path):
@@ -73,4 +78,7 @@ def test_bridge_limits_and_rejections(tmp_path):
 def test_ninjascript_guards_present():
     cs = (Path(ROOT) / "integrations" / "nt8" / "TradingLabBridge.cs").read_text(encoding="utf-8")
     assert "COMPILADO" in cs and "IsUnmanaged = true" in cs
+    # FUT-J4c: stop y objetivo se colocan tras el fill, desde AverageFillPrice y redondeados al tick
+    assert "OnExecutionUpdate" in cs and "AverageFillPrice" in cs and "RoundToTickSize" in cs
+    assert ".fill.json" in cs
     assert 'StartsWith("Sim")' in cs and 'StartsWith("Playback")' in cs and 'StartsWith("DEMO")' in cs and "MaxContracts" in cs

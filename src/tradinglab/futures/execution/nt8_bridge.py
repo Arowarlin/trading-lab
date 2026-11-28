@@ -53,3 +53,8 @@ class NT8Bridge:
     def read_ack(self, intent_id: str) -> dict | None:
         path = self.inbox / f"{intent_id}.ack.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def read_fill(self, intent_id: str) -> dict | None:
+        """FUT-J4c: fill de la entrada con el stop y el objetivo que NT8 colocó desde ese fill."""
+        path = self.inbox / f"{intent_id}.fill.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
