@@ -194,3 +194,17 @@ lee con navegador.
   después de la lectura IS.
 - **Control de riesgo por plataforma** (`adapter_platform` en `execution.yaml`): primero la tabla de OP-7 y
   después la comisión verificada del programa de la misma firma. Nunca la de otra firma.
+
+## 2026-11-28 noche · FUT-RB-1 registrada y evaluada (sesión local)
+
+- **Datos:** paquete `rb` descargado (41,90 USD), auditado (`reports/futures/data/rb_ohlcv_es_gc.md`) y contado
+  sin desenlaces (`evidencia/rb_conteo.md`).
+- **Horas de GC:** 13:30 ET verificada (TAS); 8:20 ET por convención (`evidencia/cme_specs_2026-11-28.md`).
+- **Registro:** FUT-RB-1 con K = 1 (RB-07-ES), t crítico 1,6449. Contador DSR de `lab.db`: 19.093.
+- **D3, lectura IS única (`evidencia/rb_eval_IS.md`): RB-07-ES RECHAZADA.** Media −0,1475 R netos por
+  operación, t HAC −7,83, con n = 2.546 y MDE 0,044 R (la prueba tenía potencia). Las dos mitades son
+  negativas y el estrés empeora.
+- **No se invierte la regla.** Operar al revés sería una prueba nueva, con su +1, mirada después de ver el
+  dato: no se hace sin un prerregistro nuevo. El OOS-2 sigue sellado y no se abre para una prueba rechazada.
+- **Consecuencia:** Research B no deja ninguna ventaja. La cartera agresiva (risk/05) no tiene un pool real
+  que meter: no hay decisión de compra.

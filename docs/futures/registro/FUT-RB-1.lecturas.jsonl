@@ -1,0 +1,2 @@
+{"kind": "IS", "event": "claimed", "on": "2026-11-28"}
+{"kind": "IS-result", "event": "result", "results": [{"test": "RB-07-ES", "tradable_events": 2546, "n": 2546, "mean_r": -0.1475351831832633, "t_hac": -7.826332014567026, "mean_r_2ticks": -0.23906744999636073, "mean_first": -0.17934476981111663, "mean_second": -0.12477117981481299, "mean_r_4ticks_info": -0.4221319836225555, "mean_r_comm15_info": -0.16986905628565907, "sd_r": 0.8994849601617434, "mde_r": 0.04432545170437451, "mde_note": "la prueba tenía potencia para una ventaja de μ*", "verdict": "rechazada"}]}
