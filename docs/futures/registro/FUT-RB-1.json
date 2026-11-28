@@ -1,0 +1,39 @@
+{
+ "family": "FUT-RB-1",
+ "registered_on": "2026-11-28",
+ "status": "registered",
+ "tests": [
+  "RB-07-ES"
+ ],
+ "k": 1,
+ "alpha": 0.05,
+ "t_crit": 1.6449,
+ "n_min": 2258,
+ "tradable": {
+  "RB-07-ES": 2546
+ },
+ "frozen": [
+  {
+   "path": "docs/futures/research/RB_spec.md",
+   "from": "## 4.",
+   "to": "## 9.",
+   "sha256": "c49f848b1c1b0add2372d562ef011116b46d80a716a1705272af7d3776f173c4"
+  },
+  {
+   "path": "src/tradinglab/futures/research_b.py",
+   "sha256": "0dbcd3e8c59b5fe1be6bcc76cdc83e4cb036d6bab3f442e2a1e55d837f9b6815"
+  },
+  {
+   "path": "src/tradinglab/futures/rb_count.py",
+   "sha256": "356ac64c703985e07a71c527c7b9930c83ad888ed7b70a97aeae26da4a872954"
+  },
+  {
+   "path": "config/futures/fees.yaml",
+   "sha256": "9faf609130cd020964f20ee4a488d775f4f8034efba360a51fe4ddc7ef855ac7"
+  }
+ ],
+ "data_manifest": {
+  "path": "data/futures/catalog/manifest.jsonl",
+  "sha256": "fd02472656e1c8fa9ce79153c9021f983dbd092b9730c66167a3faff24a8ecad"
+ }
+}
