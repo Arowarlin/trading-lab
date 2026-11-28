@@ -10,8 +10,11 @@ cada uno.
 S3 FUT-B3, P1a FUT-C2, P1b FUT-C3, P2 FUT-B2 y P3 FUT-T2. Claude corrigió C3, B2 y el manifiesto: los
 detalles están en `05 §3`.
 
-**Queda:** S2b (coste del plan mínimo), S5 (descarga del paquete 1 de OP-4, aprobada el 2026-11-28) y
-S4 (parada en NinjaTrader).
+**Queda:**
+- S2b: coste del plan mínimo.
+- S5: descarga del paquete 1 de OP-4, aprobada el 2026-11-28.
+- S6: conteo de Research B, después de S5.
+- J4c: recompilar en NinjaTrader y repetir una vez la prueba de humo. S4 ya está en verde en Playback101.
 - Un solo agente por worktree. En S1 trabajaron dos sesiones a la vez en `E:\tl-fut-s`; esta vez no
   se pisaron, pero no hay que repetirlo.
 - Antes de seguir en cualquier worktree:
@@ -135,6 +138,18 @@ data\futures\catalog\manifest.jsonl (lo escribe el script), docs\futures\WORKER_
    (la clave sale de Credential Manager; NUNCA la imprimas). Si dice "coste ... > tope", PARA: no subas el tope.
 4. NO hagas commit de data\futures\raw ni data\futures\norm (están en .gitignore).
 5. Informe: copia literal el .md que imprime el script. No calcules nada más con esos datos. PARA.
+```
+
+### S6 · FUT-D2 · Conteo de Research B sin desenlaces (tras S5)
+
+```text
+TAREA FUT-D2. Los scripts ya existen (NO los modifiques). Ficheros permitidos:
+docs\futures\evidencia\rb_conteo.md (lo escribe el script), docs\futures\WORKER_REPORTS\FUT-D2.md.
+1. .\.venv\Scripts\python.exe scripts\futures_rb_count.py --db E:\trading-lab\data\lab.db
+   (lab.db se abre en SOLO LECTURA; el OOS-2 ≥ 2024-01-01 no se lee).
+2. PROHIBIDO calcular P&L, R, salidas u objetivos con estos datos, y PROHIBIDO ejecutar research_b.evaluate.
+3. Informe: copia literal la tabla resumen y la de contaminación. No propongas K ni registres nada: decide
+   el operador. PARA.
 ```
 
 ### S4 · FUT-J4b · Puente NinjaTrader 8 en Sim101 (parada obligatoria para el operador)

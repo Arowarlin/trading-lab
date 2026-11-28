@@ -1,56 +1,80 @@
-"""FUT-D2 · scripts/futures_rb_count.py con velas sintéticas (sin datos reales)."""
+"""FUT-D2: conteo de FUT-RB-1 sin desenlaces, exclusiones D-1…D-3 y contaminación en solo lectura."""
 
 from __future__ import annotations
 
-import importlib.util
+import sqlite3
 from datetime import date
-from pathlib import Path
 
 import pandas as pd
+import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("rb_count", ROOT / "scripts" / "futures_rb_count.py")
-rbc = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(rbc)
+from tradinglab.futures import rb_count as rc
 
-
-def day(d: str, inst: int = 1, start: str = "00:00", end: str = "16:59", drop: tuple[str, ...] = ()) -> pd.DataFrame:
-    idx = pd.date_range(f"{d} {start}", f"{d} {end}", freq="min", tz="America/New_York")
-    idx = idx[~idx.strftime("%H:%M").isin(drop)]
-    return pd.DataFrame({"open": 100.0, "high": 100.25, "low": 99.75, "close": 100.0, "volume": 10,
-                         "instrument_id": inst}, index=idx)
+NY = "America/New_York"
 
 
-def to_parquet(bars: pd.DataFrame, path: Path) -> Path:
-    frame = bars.copy()
-    frame.insert(0, "ts_event", frame.index.tz_convert("UTC"))
-    frame.reset_index(drop=True).to_parquet(path, index=False)
-    return path
+def norm_day(d: str, iid: int, *, drive: bool = True, skip: tuple[str, ...] = ()) -> pd.DataFrame:
+    """Un día de ES como lo deja ``build_ohlcv`` (``ts_event`` UTC); con ``drive`` hay un opening drive largo."""
+    idx = pd.date_range(f"{d} 09:30", f"{d} 15:59", freq="min", tz=NY)
+    df = pd.DataFrame({"open": 100.0, "high": 100.25, "low": 99.75, "close": 100.0, "volume": 10,
+                       "instrument_id": iid}, index=idx)
+    if drive:   # 9:30 abre 100 y 9:34 cierra 101: largo en 9:35, stop bajo el mínimo 97,75 − 1 tick
+        df.loc[pd.Timestamp(f"{d} 09:31", tz=NY), ["low"]] = 97.75
+        df.loc[pd.Timestamp(f"{d} 09:34", tz=NY), ["high", "close"]] = [101.0, 101.0]
+    df = df.loc[~df.index.strftime("%H:%M").isin(skip)]
+    return df.reset_index(names="ts_event").assign(ts_event=lambda f: f["ts_event"].dt.tz_convert("UTC"))
 
 
-def test_load_never_reads_oos2(tmp_path):
-    p = to_parquet(pd.concat([day("2023-12-29"), day("2024-01-02")]), tmp_path / "ES.parquet")
-    bars = rbc.load_bars(p)
-    assert bars.index.max() < pd.Timestamp("2024-01-01", tz="America/New_York")
-    assert set(bars.index.date) == {date(2023, 12, 29)}
+def test_output_has_no_outcome_columns():
+    banned = ("pnl", "r_net", "exit", "target", "hit", "win", "outcome")
+    assert not [c for c in rc.COLUMNS if any(b in c.lower() for b in banned)]
 
 
-def test_sessions_roll_and_early_close():
-    bars = pd.concat([day("2023-03-13", 1), day("2023-03-14", 1), day("2023-03-15", 2),
-                      day("2023-03-16", 2, end="12:59")])
-    s = rbc.sessions_table(bars, "ES")
-    assert s["roll_excluded"].tolist() == [False, True, True, False]
-    assert s["early_close"].tolist() == [False, False, False, True]
+def test_rb02_es_counts_events_and_seals_oos2():
+    days = ["2023-12-27", "2023-12-28", "2023-12-29", "2024-01-02", "2024-01-03"]
+    bars = pd.concat([norm_day(d, 7) for d in days])
+    out = rc.count_family({"ES": bars})
+    df = out[("RB-02", "ES")]
+    assert list(df.index) == [2023]                                   # 2024 no se lee
+    assert (df.loc[2023, "sessions"], df.loc[2023, "events"], df.loc[2023, "tradable"]) == (3, 3, 3)
+    assert df.loc[2023, "coverage_pct"] == 100.0
+    assert ("RB-02", "GC") not in out                                 # GC sin barras: Sin datos
+    md = rc.to_markdown(out, rc.contamination("no-existe.db"), today=date(2026, 11, 28))
+    assert "Sin datos: RB-02-GC, RB-04-GC" in md and "sin comisión" in md and "| RB-02-ES | 3 | 3 |" in md
 
 
-def test_count_excludes_gap_roll_early_close_and_has_no_outcome_columns():
-    days = [day(d.date().isoformat()) for d in pd.bdate_range("2023-03-01", "2023-03-07")]   # 5 sesiones
-    days[1] = day("2023-03-02", drop=("09:45",))                       # hueco dentro de la ventana RB-02
-    days[4] = day("2023-03-07", end="12:59")                           # cierre anticipado
-    c = rbc.count_family_test(pd.concat(days), "RB-02", "ES")
-    row = c.loc[2023]
-    assert (row["sessions_rth"], row["excl_d1_gap"], row["excl_d2_roll"], row["excl_d3_early_close"],
-            row["sessions_valid"]) == (5, 1, 0, 1, 3)
-    assert row["window_coverage"] == round(299 / 300, 4) and bool(row["d1_ok"])   # 1 minuto de 300 ausente
-    assert row["events"] == 0                                              # velas planas: sin impulso
-    assert not {"pnl", "r_net", "outcome", "exit", "target_hit", "stop_hit"} & {x.lower() for x in c.columns}
+def test_d1_gap_d2_roll_and_d3_early_close():
+    days = ["2023-11-20", "2023-11-21", "2023-11-22", "2023-11-24", "2023-11-27", "2023-11-28"]
+    frames = []
+    for d in days:
+        iid = 8 if d >= "2023-11-27" else 7                           # roll: el 27 cambia de contrato
+        skip = ("09:33",) if d == "2023-11-21" else ()                # hueco dentro de la ventana de RB-02
+        frames.append(norm_day(d, iid, skip=skip))
+    flags = rc.session_flags(rc.to_ny(pd.concat(frames)), rc.WINDOWS[("RB-02", "ES")])
+    assert flags.loc[date(2023, 11, 21), "d1"]
+    assert flags.loc[date(2023, 11, 24), "d3"]                        # día después de Acción de Gracias: cierre anticipado
+    assert flags.loc[date(2023, 11, 27), "d2"] and flags.loc[date(2023, 11, 24), "d2"]    # roll y sesión anterior
+    assert not flags.loc[date(2023, 11, 28), "d2"] and not flags.loc[date(2023, 11, 20), "d1"]
+    df = rc.count_test(rc.to_ny(pd.concat(frames)), "RB-02", "ES")
+    row = df.loc[2023]
+    assert (row["sessions"], row["excl_d3"], row["excl_d2"], row["excl_d1"], row["sessions_valid"]) == (6, 1, 1, 1, 3)
+    assert row["events_excl_d3"] == 1 and row["events_excl_d2"] == 1 and row["tradable"] == 3
+
+
+def test_contamination_reads_only(tmp_path):
+    db = tmp_path / "lab.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE strategy_trials (id INTEGER PRIMARY KEY, family TEXT, symbol TEXT, "
+                "window_start TEXT, window_end TEXT)")
+    con.executemany("INSERT INTO strategy_trials (family, symbol, window_start, window_end) VALUES (?, ?, ?, ?)",
+                    [("orb", "US500", "2017-01-01", "2026-01-01"), ("orb", "US500", "2018-01-01", "2025-01-01"),
+                     ("trend", "EURUSD", "2010-01-01", "2020-01-01")])
+    con.commit()
+    con.close()
+    out = rc.contamination(db)
+    assert out.to_dict("records") == [{"family": "orb", "symbol": "US500", "trials": 2,
+                                       "first_window": "2017-01-01", "last_window": "2026-01-01"}]
+    ro = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    with pytest.raises(sqlite3.OperationalError):
+        ro.execute("DELETE FROM strategy_trials")
+    ro.close()

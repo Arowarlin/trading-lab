@@ -71,10 +71,12 @@ def detect(bars: pd.DataFrame, hypothesis: str, spec: Spec, *, gc: bool = False)
     order = sorted(days)
     out: list[Event] = []
     ranges: list[float] = []
-    prev_rth: pd.DataFrame | None = None   # última sesión con RTH (el lunes es el viernes, no el domingo)
+    # RB-07/RB-08 comparan con el cierre de la SESIÓN RTH anterior, no con el día de calendario anterior: con
+    # datos de Globex, el día anterior al lunes es el domingo (solo nocturna, sin 15:59) y los lunes se perderían.
+    prev_rth: pd.DataFrame | None = None
     for i, d in enumerate(order):
         day = days[d]
-        prev = days[order[i - 1]] if i > 0 else None   # día natural anterior: noche de RB-04 (domingo 18:00)
+        prev = days[order[i - 1]] if i > 0 else None      # RB-04: la nocturna empieza el día de calendario anterior
         m_r20 = float(np.median(ranges[-20:])) if len(ranges) >= 20 else None
         ev = None
         if hypothesis == "RB-02":

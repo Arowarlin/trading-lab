@@ -51,7 +51,8 @@ def main() -> None:
     print(json.dumps({"risk_ok": res.ok, "reasons": res.reasons, "risk_usd": intent.risk_usd}, ensure_ascii=False))
     if not res.ok:
         raise SystemExit("el control de riesgo rechazó el intent; no se envía nada")
-    bridge = NT8Bridge(nt_account=args.account, max_contracts=1)
+    bridge = NT8Bridge(nt_account=args.account, max_contracts=1,
+                       allowed_accounts=load_execution_config().get("nt8_accounts_allowed") or ())
     print(bridge.submit(intent, res))
     deadline = time.time() + args.timeout
     while time.time() < deadline:

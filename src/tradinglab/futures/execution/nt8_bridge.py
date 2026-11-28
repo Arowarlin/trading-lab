@@ -26,9 +26,13 @@ SIM_PREFIXES = ("Sim", "Playback", "DEMO")
 class NT8Bridge:
     name = "nt8"
 
-    def __init__(self, root: str | Path = BRIDGE_DIR, *, nt_account: str, max_contracts: int):
+    def __init__(self, root: str | Path = BRIDGE_DIR, *, nt_account: str, max_contracts: int,
+                 allowed_accounts: tuple[str, ...] | list[str] | None = None):
         if not nt_account.startswith(SIM_PREFIXES):
             raise ValueError("el puente solo admite cuentas Sim, Playback o DEMO de NinjaTrader")
+        # el prefijo es solo un nombre: con la lista exacta del operador (execution.yaml) manda la lista
+        if allowed_accounts is not None and nt_account not in set(allowed_accounts):
+            raise ValueError(f"cuenta {nt_account!r} fuera de nt8_accounts_allowed (config/futures/execution.yaml)")
         self.outbox = Path(root) / "outbox"
         self.inbox = Path(root) / "inbox"
         self.outbox.mkdir(parents=True, exist_ok=True)
