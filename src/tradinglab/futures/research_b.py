@@ -18,6 +18,15 @@ import numpy as np
 import pandas as pd
 
 OOS2_START = pd.Timestamp("2024-01-01", tz="America/New_York")
+# RB-02 y su PLACEBO temporal (RB_spec §8: la misma regla a una hora sin apertura; se informa y no decide):
+# (inicio del impulso, última vela del impulso, entrada, última vela antes de la salida por tiempo).
+RB02_TIMES = {
+    ("RB-02", False): ("09:30", "09:34", "09:35", "10:29"),
+    ("RB-02", True): ("08:20", "08:24", "08:25", "09:19"),
+    ("RB-02P", False): ("12:30", "12:34", "12:35", "13:29"),
+    ("RB-02P", True): ("11:30", "11:34", "11:35", "12:29"),
+}
+Z_POWER_80 = 0.8416       # Φ⁻¹(0,80): potencia del 80 % para la MDE informativa
 
 
 @dataclass(frozen=True)
@@ -79,8 +88,8 @@ def detect(bars: pd.DataFrame, hypothesis: str, spec: Spec, *, gc: bool = False)
         prev = days[order[i - 1]] if i > 0 else None      # RB-04: la nocturna empieza el día de calendario anterior
         m_r20 = float(np.median(ranges[-20:])) if len(ranges) >= 20 else None
         ev = None
-        if hypothesis == "RB-02":
-            o_s, c_s, e_s, x_s = ("08:20", "08:24", "08:25", "09:19") if gc else ("09:30", "09:34", "09:35", "10:29")
+        if hypothesis in ("RB-02", "RB-02P"):
+            o_s, c_s, e_s, x_s = RB02_TIMES[(hypothesis, gc)]
             first, last, nxt = _at(day, o_s), _at(day, c_s), _at(day, e_s)
             if first is not None and last is not None and nxt is not None and last["close"] != first["open"]:
                 side = 1 if last["close"] > first["open"] else -1
@@ -224,9 +233,19 @@ def evaluate_events(evs: list[Event], bars: pd.DataFrame, spec: Spec, *, t_crit:
     first = np.array([r for ev, r in base if ev.session < split])
     second = np.array([r for ev, r in base if ev.session >= split])
     t = newey_west_t(r1)
+    risk_usd = np.array([abs(ev.entry - ev.stop) * spec.point_value for ev, _ in base])
+    # informativos (RB_spec §5): 4 ticks por lado y comisión ×1,5, sobre los MISMOS eventos (no cambian el filtro)
+    r4 = r1 - 2 * 3 * spec.tick_value / risk_usd
+    rc15 = r1 - 2 * 0.5 * spec.commission_side / risk_usd
+    sd = float(r1.std(ddof=1))
+    mde = (t_crit + Z_POWER_80) * sd / np.sqrt(r1.size)
     res = {"n": int(r1.size), "mean_r": float(r1.mean()), "t_hac": t, "mean_r_2ticks": float(np.mean(r2)),
            "mean_first": float(first.mean()) if first.size else None,
-           "mean_second": float(second.mean()) if second.size else None}
+           "mean_second": float(second.mean()) if second.size else None,
+           "mean_r_4ticks_info": float(r4.mean()), "mean_r_comm15_info": float(rc15.mean()),
+           "sd_r": sd, "mde_r": float(mde),
+           "mde_note": ("un rechazo NO descarta una ventaja útil (MDE > μ*)" if mde > mu_star_r
+                        else "la prueba tenía potencia para una ventaja de μ*")}
     if t < t_crit:
         res["verdict"] = "rechazada"
     elif res["mean_r_2ticks"] <= 0:

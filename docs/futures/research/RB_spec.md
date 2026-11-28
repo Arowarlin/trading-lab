@@ -377,6 +377,11 @@ eventos (uno por sesión). Unilateral.
   impulso 12:30-12:34, entrada 12:35, salida 13:30; GC: 11:30-11:34, entrada 11:35, salida 12:30). Sirve
   para ver si el efecto es propio de la apertura. Se informa y no decide; no se elige entre la principal
   y el placebo. (Invertir la dirección no sería un placebo: solo cambia el signo menos los costes.)
+- **En el informe de D3** (fijado el 2026-11-28, antes de registrar; nada de esto cambia un veredicto):
+  - el placebo `RB-02P`, con sus ventanas en D-1;
+  - los estrés informativos de §5: 4 ticks por lado y comisión ×1,5, sobre los mismos eventos;
+  - la MDE con el σ observado: `(t crítico + 0,8416)·σ/√n`, potencia del 80 %. Si la MDE es mayor que μ\*,
+    el informe dice que un rechazo no descarta una ventaja útil.
 
 ## 9. NQ/MNQ
 

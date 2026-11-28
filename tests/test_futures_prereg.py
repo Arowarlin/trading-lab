@@ -97,3 +97,17 @@ def test_evaluate_test_uses_exactly_the_tradable_events_of_the_count():
     res = rc.evaluate_test(bars, "RB-02", "ES", t_crit=2.326)
     assert counts["events"] == 11 and counts["stop_lt_2_ticks"] == 1 and counts["tradable"] == 10
     assert res["tradable_events"] == 10 and res["n"] == 10
+
+
+def test_eval_report_marks_placebo_and_power():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rb_eval", ROOT / "scripts" / "futures_rb_eval.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rec = {"family": "FUT-RB-1", "registered_on": "2026-12-01", "k": 3, "t_crit": 2.128}
+    base = {"tradable_events": 2400, "n": 2400, "mean_r": 0.02, "t_hac": 0.9, "mean_r_2ticks": 0.0,
+            "mean_first": 0.01, "mean_second": 0.03, "mean_r_4ticks_info": -0.04, "mean_r_comm15_info": 0.01,
+            "mde_r": 0.09, "mde_note": "un rechazo NO descarta una ventaja útil (MDE > μ*)", "verdict": "rechazada"}
+    md = mod.report(rec, [{**base, "test": "RB-02-ES"}, {**base, "test": "RB-02P-ES", "placebo": True}])
+    assert "placebo, no decide (rechazada)" in md and "RB-02-ES: un rechazo NO descarta" in md
+    assert md.count("RB-02P-ES: ") == 0                              # el placebo no entra en la potencia

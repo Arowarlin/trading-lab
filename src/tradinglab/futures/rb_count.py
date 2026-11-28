@@ -50,7 +50,11 @@ WINDOWS: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("RB-04", "GC"): (("08:20", "13:24"),),
     ("RB-07", "ES"): (("09:30", "09:59"), ("15:30", "15:59")),
     ("RB-08", "ES"): (("09:30", "11:29"),),
+    # placebo temporal de RB-02 (RB_spec §8): informa y no decide; no está en FAMILY ni suma a K
+    ("RB-02P", "ES"): (("12:30", "13:29"),),
+    ("RB-02P", "GC"): (("11:30", "12:29"),),
 }
+PLACEBO = {"RB-02": "RB-02P"}
 N_MIN = 2258
 CONTAMINATION_SYMBOLS = ("ES", "GC", "US500", "XAUUSD")
 COLUMNS = ["sessions", "sessions_valid", "excl_d1", "excl_d2", "excl_d3", "coverage_pct", "events",

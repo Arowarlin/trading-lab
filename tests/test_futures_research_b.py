@@ -13,6 +13,7 @@ from tradinglab.futures.research_b import (
     count_events,
     detect,
     evaluate,
+    evaluate_events,
     newey_west_t,
     outcome,
     seal,
@@ -111,3 +112,35 @@ def test_rb08_monday_uses_friday_close_not_sunday_evening():
     evs = [e for e in detect(b, "RB-08", MES) if e.session == date(2023, 2, 27)]
     assert len(evs) == 1 and evs[0].side == -1 and evs[0].target == 100.0      # cierre del viernes, no del domingo
     assert [e for e in detect(b, "RB-07", MES) if e.session == date(2023, 2, 26)] == []
+
+
+def _drive_day(d: str, start: str = "09:30", exit_close: float = 100.0) -> pd.DataFrame:
+    """Impulso alcista de 5 velas desde ``start`` (regla de RB-02) y salida por tiempo sin tocar stop."""
+    t0 = pd.Timestamp(f"{d} {start}", tz="America/New_York")
+    hh = lambda k: (t0 + pd.Timedelta(minutes=k)).strftime("%H:%M")      # noqa: E731
+    over = {hh(0): (100.0, 100.5, 95.0, 100.25), hh(4): (100.5, 101.0, 100.25, 101.0),
+            hh(5): (101.0, 101.25, 100.75, 101.0), hh(59): (100.0, max(100.25, exit_close), 99.75, exit_close)}
+    return day_bars(d, 100.0, over)
+
+
+def test_rb02_placebo_uses_the_same_rule_at_a_time_without_open():
+    b = _drive_day("2023-03-01", start="12:30")
+    assert detect(b, "RB-02", MES) == []                                   # 9:30-9:34 plano: sin impulso
+    (ev,) = detect(b, "RB-02P", MES)
+    assert (ev.side, ev.entry, ev.stop) == (1, 101.0, 94.75)
+    assert ev.entry_time == pd.Timestamp("2023-03-01 12:35", tz="America/New_York")
+    assert ev.exit_time == pd.Timestamp("2023-03-01 13:29", tz="America/New_York")
+
+
+def test_evaluate_events_reports_informative_stresses_and_mde():
+    days = {"2023-03-01": 101.5, "2023-03-02": 102.0, "2023-03-03": 100.5, "2023-03-06": 103.0}
+    b = pd.concat([_drive_day(d, exit_close=c) for d, c in days.items()])
+    evs = detect(b, "RB-02", MES)
+    res = evaluate_events(evs, b, MES, t_crit=2.326, split=date(2023, 3, 3))
+    r1 = np.array([outcome(e, b, MES, 1) for e in evs])
+    risk = np.array([abs(e.entry - e.stop) * 5.0 for e in evs])
+    assert res["mean_r_4ticks_info"] == pytest.approx(float((r1 - 6 * 1.25 / risk).mean()))
+    assert res["mean_r_comm15_info"] == pytest.approx(float((r1 - 0.5 / risk).mean()))
+    sd = float(r1.std(ddof=1))
+    assert sd > 0 and res["sd_r"] == pytest.approx(sd)
+    assert res["mde_r"] == pytest.approx((2.326 + 0.8416) * sd / 2.0)
