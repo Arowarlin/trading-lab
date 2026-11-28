@@ -65,3 +65,50 @@ def evaluate_grid(program: Program, pool: list[DayPath], policies: list[SizingPo
                      "ev24": h24["ev"], "median24": h24["median"], "ruin24": h24["p_ruin"],
                      "accounts24": h24["accounts_bought"], "cap_p95": h24["capital_required_p95"]})
     return rows
+
+
+# ------------------------------------------------------------------ cartera (risk/05 §2.7) — FUT-F5
+
+def fleet_row(name: str, fleet_result: dict, *, within_kelly: bool, h12: int = H12, h24: int = H24) -> dict:
+    """Fila de decisión a partir de ``fleet.simulate_fleet`` (con la ventaja en su COTA INFERIOR)."""
+    a, b = fleet_result["horizons"][h12], fleet_result["horizons"][h24]
+    return {"name": name, "ev12": a["ev"], "ev24": b["ev"], "growth12": a["log_growth"], "roc12": a["roc"],
+            "p_total_loss12": a["p_total_loss"], "sd12": a["sd"], "capital_p95": max(a["capital_p95"], b["capital_p95"]),
+            "lost_fraction12": a["lost_fraction"], "within_kelly": within_kelly}
+
+
+def _dominates(x: dict, y: dict) -> bool:
+    ge = (x["ev12"] >= y["ev12"] and x["capital_p95"] <= y["capital_p95"]
+          and x["p_total_loss12"] <= y["p_total_loss12"] and x["sd12"] <= y["sd12"])
+    gt = (x["ev12"] > y["ev12"] or x["capital_p95"] < y["capital_p95"]
+          or x["p_total_loss12"] < y["p_total_loss12"] or x["sd12"] < y["sd12"])
+    return ge and gt
+
+
+def select_portfolio(rows: list[dict], *, roc_min: float = 0.25, eps_total_loss: float = 1.0) -> dict:
+    """Criterio D1-D5 de risk/05 §2.7. Perder cuentas NO descarta: ``lost_fraction12`` solo se informa.
+
+    D1 EV a 12 y 24 m > 0 (filas calculadas con la ventaja en su cota inferior); D2 crecimiento logarítmico
+    > 0 y dentro de la fracción de Kelly del perfil; D3 ROC ≥ ``roc_min``; D4 P(pérdida total) ≤
+    ``eps_total_loss``; D5 no dominada (EV ≥, capital ≤, P(pérdida total) ≤, SD ≤, alguna estricta).
+    Elegida: la de mayor EV a 12 m entre las no dominadas (empate → menos capital). ``None`` = no comprar.
+    """
+    discarded: list[tuple[str, list[str]]] = []
+    ok: list[dict] = []
+    for r in rows:
+        why = []
+        if not (r["ev12"] > 0 and r["ev24"] > 0):
+            why.append("D1: EV ≤ 0 con la ventaja en su cota inferior")
+        if not (r["growth12"] > 0) or not r["within_kelly"]:
+            why.append("D2: crecimiento del bankroll ≤ 0 o tamaño por encima de la fracción de Kelly")
+        if r["roc12"] is None or r["roc12"] < roc_min:
+            why.append(f"D3: ROC < {roc_min:g}")
+        if r["p_total_loss12"] > eps_total_loss:
+            why.append(f"D4: P(pérdida total) > {eps_total_loss:g}")
+        (discarded.append((r["name"], why)) if why else ok.append(r))
+    pareto = [r for r in ok if not any(_dominates(o, r) for o in ok if o is not r)]
+    for r in ok:
+        if r not in pareto:
+            discarded.append((r["name"], ["D5: dominada"]))
+    chosen = sorted(pareto, key=lambda r: (-r["ev12"], r["capital_p95"]))[0] if pareto else None
+    return {"chosen": chosen, "pareto": [r["name"] for r in pareto], "discarded": discarded}

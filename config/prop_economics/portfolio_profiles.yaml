@@ -1,0 +1,21 @@
+# Perfiles de CARTERA de cuentas (docs/futures/risk/05_CARTERA_AGRESIVA.md §3) — FUT-F7.
+#
+# Objetivo central (ADR-F11): maximizar el EV de los retiros netos RECIBIDOS de la cartera a 6, 12 y 24 meses
+# sujeto a D1-D5 (risk/05 §2.7). Perder cuentas no es un criterio de descarte.
+#
+# status: proposed = propuesta de Claude; el operador fija los umbrales (no se ajustan mirando resultados).
+# risk_usd: riesgo por operación dentro de cada cuenta (Kelly INTERIOR), con stop en USD costes incluidos.
+# n_max: cuentas a la vez; kappa: fracción del Kelly EXTERIOR; eps_total_loss: P(pérdida total) máxima.
+# El perfil extremo solo con capital experimental fijado por el operador (experimental_bankroll_max).
+
+version: 1
+status: proposed
+roc_min: {value: 0.25, status: proposed, note: "D3: EV a 12 m / capital P95"}
+profiles:
+  conservador:    {risk_usd: 250,  n_max: 2,  kappa: 0.25, eps_total_loss: 0.05, replace: true}
+  moderado:       {risk_usd: 500,  n_max: 3,  kappa: 0.5,  eps_total_loss: 0.15, replace: true}
+  agresivo:       {risk_usd: 1000, n_max: 5,  kappa: 0.5,  eps_total_loss: 0.40, replace: true}
+  muy_agresivo:   {risk_usd: 1500, n_max: 10, kappa: 0.75, eps_total_loss: 0.70, replace: true}
+  extremo_experimental:
+    {risk_usd: 2000, n_max: 10, kappa: 1.0, eps_total_loss: 0.90, replace: true, experimental: true,
+     experimental_bankroll_max: {status: sin_datos, note: "lo fija el operador"}}

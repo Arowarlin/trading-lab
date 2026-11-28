@@ -5,7 +5,9 @@ central «maximizar los retiros netos efectivamente recibidos a 6, 12 y 24 meses
 tomar la supervivencia de cada cuenta como objetivo», demostrándolo matemáticamente y sin tocar el camino
 crítico de Research B.
 
-**Estado:** diseño + primitiva implementada (`max_accounts`) + prueba de concepto con el motor real.
+**Estado (2026-11-28, «implementar»):** F0-F8 implementados con sus tests (§4, §5); F4b (tabla V(estado)
+para resetear una cuenta viva) pendiente. Uso: `lab propecon fleet --program <id> --synthetic-mu 0.13
+--profiles all --bankroll 5000` (o `--pool` con días reales cuando haya ventaja). Prueba de concepto: §6.
 Todo es **HIPOTÉTICO**: no hay ninguna estrategia validada (`NO EDGE VALIDATED`). Una expectativa positiva
 no es una garantía de beneficio. Nada de esto autoriza comprar cuentas ni operar en real.
 
