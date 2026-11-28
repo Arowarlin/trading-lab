@@ -171,3 +171,11 @@ lee con navegador.
    - fijar la comisión de MES y MGC (OP-7);
    - fijar K y registrar FUT-RB-1.
 4. **D3**, evaluación única: solo con la aprobación explícita del operador en esa sesión (AGENTS.md).
+
+**Añadido después (2026-11-28, Claude):**
+- **D3 corregido:** evalúa exactamente los eventos operables del conteo D2.
+- **Registro congelado** (`futures/prereg.py`):
+  - `scripts/futures_register.py` fija K, el t crítico y las huellas de reglas, código y datos;
+  - `scripts/futures_rb_eval.py` se niega si algo cambió después del registro, y reserva la lectura IS
+    antes de calcular.
+- **FUT-RA-1** usa el mismo registro (§3-§7 de RA_spec y su código).

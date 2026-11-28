@@ -195,11 +195,26 @@ def newey_west_t(x: np.ndarray, lags: int = 5) -> float:
     return float(x.mean() / np.sqrt(s / n)) if s > 0 else float("inf")
 
 
+def tradable(ev: Event, spec: Spec) -> bool:
+    """RB_spec §4: no se opera con stop < 2 ticks ni con coste ex ante > 0,25 R (1 tick por lado)."""
+    return abs(ev.entry - ev.stop) / spec.tick >= 2 and cost_r(ev, spec) <= 0.25
+
+
 def evaluate(bars: pd.DataFrame, hypothesis: str, spec: Spec, *, t_crit: float, split: date, mu_star_r: float = 0.08,
              gc: bool = False) -> dict:
-    """FUT-D3: evaluación ÚNICA de una prueba registrada (RB_spec §8)."""
+    """FUT-D3: evaluación ÚNICA de una prueba registrada (RB_spec §8), solo con los eventos operables.
+
+    Las exclusiones de sesión D-1…D-3 las aplica ``rb_count.evaluate_test``, que es lo que usa el registro.
+    """
     bars = seal(bars)
-    evs = detect(bars, hypothesis, spec, gc=gc)
+    evs = [ev for ev in detect(bars, hypothesis, spec, gc=gc) if tradable(ev, spec)]
+    return evaluate_events(evs, bars, spec, t_crit=t_crit, split=split, mu_star_r=mu_star_r)
+
+
+def evaluate_events(evs: list[Event], bars: pd.DataFrame, spec: Spec, *, t_crit: float, split: date,
+                    mu_star_r: float = 0.08) -> dict:
+    """Desenlaces y criterios (a)-(d) de RB_spec §8 sobre una lista de eventos YA filtrada."""
+    bars = seal(bars)
     base = [(ev, outcome(ev, bars, spec, 1)) for ev in evs]
     base = [(ev, r) for ev, r in base if r is not None]
     if len(base) < 3:
