@@ -122,9 +122,11 @@ El veredicto de una prueba `parcial` siempre se publica con su etiqueta. Nunca s
     a las 18:00, como la reapertura de Globex. Las horas van en ET con `zoneinfo`, que gestiona el cambio de
     horario. No se confunde Globex con ClearPort.
   - Ese horario de Globex **no** confirma las dos horas que usan RB-02-GC y RB-04-GC.
-  - La hora de apertura de COMEX y de la liquidación del oro (8:20 y 13:30 ET) es **No verificada**:
-    se confirma con la documentación de CME antes de registrar. Si no coincide, la hipótesis de GC se
-    reescribe **antes** de ver datos.
+  - **13:30 ET (liquidación del oro): verificada indirectamente por el operador el 2026-11-28.** El TAS de GC
+    se negocia de domingo a viernes de 18:00 a 13:30 ET (12:30 CT), es decir, hasta la hora de liquidación.
+  - **8:20 ET: no es un horario oficial vigente** (CME no lo publica; era la apertura del parqué de COMEX).
+    **Decisión del operador (2026-11-28): se mantiene 8:20 ET como convención histórica**, escrita antes de
+    ver datos y sin haber visto ningún desenlace. Evidencia: `evidencia/cme_specs_2026-11-28.md`.
 - **Sesión nocturna (ON):** de las 18:00 del día anterior hasta el minuto previo a la apertura NY.
 - **Contrato:** el front sin ajustar de la tabla de rolls. Todas las operaciones son intradía, así que
   ninguna cruza un roll.
