@@ -15,6 +15,9 @@ Modelo:
 * Parada bayesiana (``stop_pi_star``): se dejan de lanzar cuentas cuando ``P(π < π*) ≥ stop_conf`` con las
   cuentas TERMINADAS (cobró algo → éxito; terminó sin cobrar → fracaso). Una cuenta con un retiro pendiente
   al terminar cuenta como fracaso hasta que llega (sesgo pequeño y conservador).
+* Kelly exterior (``max_stake_fraction`` = κ·f*): una cuenta se lanza solo si su tarifa (con la misma
+  estrategia, la de todas las activas más ella) ≤ κ·f* × caja actual. Sin este tope, el reemplazo reinvierte
+  todo el bankroll y el crecimiento logarítmico cae a −∞ (risk/05 §6.4).
 * Exposición agregada: cuentas activas × riesgo por cuenta (con la política ``fixed`` es exacta; con
   ``cushion`` es una cota superior, ``r_max``).
 
@@ -51,6 +54,8 @@ class FleetConfig:
     stop_conf: float = 0.95
     prior: tuple[float, float] = (1.0, 1.0)
     risk_per_account: float | None = None
+    max_stake_fraction: float | None = None   # Kelly exterior sobre la caja ACTUAL (κ·f*); None = sin tope
+    stake_cost: float | None = None           # coste por cuenta con el que se calculó f* (c); None = tarifa inicial
 
     def __post_init__(self) -> None:
         if self.n_slots < 1 or self.bankroll <= 0 or self.replace_every < 1 or self.launch_spacing < 0:
@@ -154,6 +159,12 @@ def simulate_fleet(program: Program, pool: list[DayPath], cfg: ProjectConfig, fl
             if fee is None:
                 fee = float(acc["fees"][:, 0].min())
             ok = want & (cash >= fee + fleet.reserve) & (stopped_t < 0)
+            if fleet.max_stake_fraction is not None:
+                # misma estrategia: las cuentas activas son UNA apuesta → su coste conjunto ≤ κ·f*·caja;
+                # independientes: cada cuenta por separado ≤ κ·f*·caja
+                n_act = (busy_until >= t).sum(axis=1) if not fleet.independent else np.zeros(P, dtype=np.int64)
+                stake = fleet.stake_cost if fleet.stake_cost is not None else fee
+                ok &= (n_act + 1) * stake <= fleet.max_stake_fraction * np.maximum(cash, 0.0)
             if fleet.max_accounts_total is not None:
                 ok &= bought < fleet.max_accounts_total
             if not ok.any():
