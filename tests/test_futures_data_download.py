@@ -336,3 +336,24 @@ def test_normalize_ohlcv_valores_exactos_y_union_sin_repetidos(tmp_path):
     broken = OHLCV_CSV.replace("2791.00,2789.75", "2789.00,2789.75")
     with pytest.raises(dd.DownloadError, match="incoherentes"):
         dd.normalize_ohlcv(broken)
+
+
+
+DEF_CSV = (
+    "ts_recv,ts_event,rtype,publisher_id,instrument_id,raw_symbol,instrument_class,min_price_increment,"
+    "min_price_increment_amount,unit_of_measure_qty,expiration\n"
+    "2019-03-01T00:00:00Z,2019-03-01T00:00:00Z,19,1,5002,ESH9,F,0.25,12.5,50,2019-03-15T13:30:00Z\n"
+    "2019-03-02T00:00:00Z,2019-03-02T00:00:00Z,19,1,5002,ESH9,F,0.25,12.5,50,2019-03-15T13:30:00Z\n"
+    "2019-03-01T00:00:00Z,2019-03-01T00:00:00Z,19,1,5003,ESM9,F,0.25,12.5,50,2019-06-21T13:30:00Z\n"
+    "2019-03-01T00:00:00Z,2019-03-01T00:00:00Z,19,1,9001,ESH9-ESM9,S,0.05,2.5,50,2019-03-15T13:30:00Z\n"
+)
+
+
+def test_definition_specs_ignore_spreads_and_repeats():
+    defs = dd.normalize_definition(DEF_CSV)
+    assert sorted(defs["raw_symbol"]) == ["ESH9", "ESM9"]          # el spread y la repetición fuera
+    assert dd.contract_specs(defs) == {"contracts": 2, "tick": 0.25, "tick_value": 12.5, "multiplier": 50.0}
+    partial = dd.normalize_definition(DEF_CSV.replace(",unit_of_measure_qty", ",otra"))
+    assert dd.contract_specs(partial)["multiplier"] == "Sin datos"
+    with pytest.raises(dd.DownloadError, match="raw_symbol"):
+        dd.normalize_definition(DEF_CSV.replace("raw_symbol", "simbolo"))

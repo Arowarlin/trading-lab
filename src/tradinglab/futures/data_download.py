@@ -530,6 +530,44 @@ def normalize_ohlcv(payload: bytes | str | Path) -> pd.DataFrame:
     return out.loc[:, list(OHLCV_COLUMNS)].sort_values("ts_event", kind="stable").reset_index(drop=True)
 
 
+DEF_REQUIRED = ("instrument_id", "raw_symbol", "min_price_increment")
+DEF_NUMERIC = ("min_price_increment", "min_price_increment_amount", "unit_of_measure_qty")
+
+
+def normalize_definition(payload: bytes | str | Path) -> pd.DataFrame:
+    """CSV de ``definition`` → una fila por contrato OUTRIGHT (sin spreads), con su último registro."""
+    raw = _read_payload(payload)
+    if not raw:
+        raise DownloadError("Sin datos: respuesta vacía")
+    frame = pd.read_csv(io.BytesIO(_decompress(raw)))
+    frame.columns = [str(column).strip().lower() for column in frame.columns]
+    for column in DEF_REQUIRED:
+        if column not in frame.columns:
+            raise DownloadError(f"Sin datos: {column}")
+    for column in DEF_NUMERIC:
+        if column in frame.columns:
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    outright = ~frame["raw_symbol"].astype(str).str.contains("-", regex=False)
+    if "instrument_class" in frame.columns:
+        outright &= frame["instrument_class"].astype(str).str.upper().eq("F")
+    frame = frame.loc[outright]
+    order = "ts_recv" if "ts_recv" in frame.columns else ("ts_event" if "ts_event" in frame.columns else None)
+    if order is not None:
+        frame = frame.sort_values(order, kind="stable")
+    return frame.drop_duplicates("instrument_id", keep="last").reset_index(drop=True)
+
+
+def contract_specs(defs: pd.DataFrame) -> dict[str, Any]:
+    """Tick, valor del tick y multiplicador de los contratos: un único valor, o la lista si hay varios."""
+    def values(column: str):
+        if column not in defs.columns or defs[column].dropna().empty:
+            return "Sin datos"
+        uniq = sorted({round(float(v), 10) for v in defs[column].dropna()})
+        return uniq[0] if len(uniq) == 1 else uniq
+    return {"contracts": int(len(defs)), "tick": values("min_price_increment"),
+            "tick_value": values("min_price_increment_amount"), "multiplier": values("unit_of_measure_qty")}
+
+
 def build_ohlcv(paths: Sequence[str | Path]) -> pd.DataFrame:
     """Une los trozos de una raíz; un minuto repetido entre trozos es error (no se elige uno a ciegas)."""
     frames = [normalize_ohlcv(Path(p)) for p in paths]
@@ -584,6 +622,8 @@ __all__ = [
     "PACKAGES",
     "build_ohlcv",
     "normalize_ohlcv",
+    "normalize_definition",
+    "contract_specs",
     "package_jobs",
     "quote_package",
     "run_package",

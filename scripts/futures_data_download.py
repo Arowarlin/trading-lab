@@ -53,7 +53,25 @@ def normalize_package(name: str, out_root: Path) -> dict[str, Path]:
     return written
 
 
-def summary_md(name: str, result: dict, written: dict[str, Path]) -> str:
+def definition_specs(name: str, out_root: Path) -> dict[str, dict]:
+    """Especificaciones por raíz desde los ``definition`` descargados (tick, valor del tick, multiplicador)."""
+    from tradinglab.futures import data_download as dd
+
+    out: dict[str, dict] = {}
+    for schema, roots, _start, _end in dd.PACKAGES[name]:
+        if schema != "definition":
+            continue
+        for root in roots:
+            parts = sorted((out_root / "raw" / dd.PROVIDER / dd.DATASET / schema / root).glob("*.csv.zst"))
+            frames = [dd.normalize_definition(p) for p in parts]
+            frames = [f for f in frames if len(f)]
+            out[root] = dd.contract_specs(pd.concat(frames, ignore_index=True)
+                                          .drop_duplicates("instrument_id", keep="last")) if frames else \
+                {"contracts": 0, "tick": "Sin datos", "tick_value": "Sin datos", "multiplier": "Sin datos"}
+    return out
+
+
+def summary_md(name: str, result: dict, written: dict[str, Path], specs: dict[str, dict] | None = None) -> str:
     lines = [f"# Descarga del paquete `{name}` (OP-4)", "",
              f"- Coste cotizado antes de descargar: **{result['quoted_usd']:.2f} USD** "
              f"(tope {result['max_usd']:.2f} USD).",
@@ -66,6 +84,11 @@ def summary_md(name: str, result: dict, written: dict[str, Path]) -> str:
         last = frame["ts_event"].max().isoformat() if len(frame) else "Sin datos"
         lines.append(f"| {root} | {len(frame)} | {first} | {last} | {frame['instrument_id'].nunique()} | "
                      f"`{sha256(path)[:16]}` |")
+    if specs:
+        lines += ["", "## Especificaciones desde `definition` (para RB_spec §5)", "",
+                  "| Raíz | Contratos | Tick | Valor del tick (USD) | Multiplicador |", "|---|---:|---|---|---|"]
+        for root, sp in sorted(specs.items()):
+            lines.append(f"| {root} | {sp['contracts']} | {sp['tick']} | {sp['tick_value']} | {sp['multiplier']} |")
     lines += ["", "Solo datos: no se ha calculado ningún desenlace. El conteo sin desenlaces es FUT-D2."]
     return "\n".join(lines) + "\n"
 
@@ -89,7 +112,7 @@ def main() -> None:
                                 get_json=_get_json, metadata_params=_metadata_params)
     written = normalize_package(args.package, out_root)
     EVID.mkdir(parents=True, exist_ok=True)
-    md = summary_md(args.package, result, written)
+    md = summary_md(args.package, result, written, definition_specs(args.package, out_root))
     (EVID / f"descarga_{args.package}_2026-11.md").write_text(md, encoding="utf-8")
     print(md)
 
