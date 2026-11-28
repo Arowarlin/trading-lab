@@ -71,6 +71,18 @@ def definition_specs(name: str, out_root: Path) -> dict[str, dict]:
     return out
 
 
+def specs_md(name: str, specs: dict[str, dict]) -> str:
+    """Informe aparte (no toca el de la descarga): especificaciones desde los ``definition`` ya descargados."""
+    lines = [f"# Especificaciones de contrato del paquete `{name}` desde `definition` (RB_spec §5)", "",
+             "Sin red y sin clave: se leen los ficheros `definition` ya descargados (crudo inmutable).", "",
+             "| Raíz | Contratos | Tick | Valor del tick (USD) | Multiplicador |", "|---|---:|---|---|---|"]
+    for root, sp in sorted(specs.items()):
+        lines.append(f"| {root} | {sp['contracts']} | {sp['tick']} | {sp['tick_value']} | {sp['multiplier']} |")
+    lines += ["", "Esperado (CME, por confirmar aquí): ES tick 0,25 = 12,50 USD, multiplicador 50; "
+              "GC tick 0,10 = 10,00 USD, multiplicador 100. MES y MGC no vienen en este paquete."]
+    return "\n".join(lines) + "\n"
+
+
 def summary_md(name: str, result: dict, written: dict[str, Path], specs: dict[str, dict] | None = None) -> str:
     lines = [f"# Descarga del paquete `{name}` (OP-4)", "",
              f"- Coste cotizado antes de descargar: **{result['quoted_usd']:.2f} USD** "
@@ -98,10 +110,20 @@ def main() -> None:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--package", required=True, choices=sorted(dd.PACKAGES))
-    ap.add_argument("--max-usd", required=True, type=float)
+    ap.add_argument("--max-usd", type=float)
     ap.add_argument("--approved-by-operator", action="store_true")
     ap.add_argument("--out-root", default=str(dd.DEFAULT_OUT_ROOT))
+    ap.add_argument("--specs-only", action="store_true",
+                    help="sin red ni clave: solo las especificaciones desde los definition ya descargados")
     args = ap.parse_args()
+    if args.specs_only:
+        md = specs_md(args.package, definition_specs(args.package, Path(args.out_root)))
+        EVID.mkdir(parents=True, exist_ok=True)
+        (EVID / f"especificaciones_{args.package}_2026-11.md").write_text(md, encoding="utf-8")
+        print(md)
+        return
+    if args.max_usd is None:
+        raise SystemExit("falta --max-usd: el tope de gasto es obligatorio para descargar")
     if not args.approved_by_operator:
         raise SystemExit("OP-4 sin aprobar: falta --approved-by-operator")
     from tradinglab.discovery.fetch_databento import _client, _get_json, _metadata_params

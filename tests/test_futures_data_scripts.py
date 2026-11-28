@@ -102,3 +102,19 @@ def test_download_script_normalizes_and_summarizes(tmp_path, monkeypatch):
     md = script.summary_md("rb", {"quoted_usd": 0.5, "max_usd": 45.0, "jobs": 2}, written)
     assert "0.50 USD" in md and "| ES | 2 | 2019-03-01T14:30:00+00:00 | 2020-01-02T14:30:00+00:00 | 2 |" in md
     assert "ningún desenlace" in md
+
+
+
+def test_specs_only_report_reads_downloaded_definitions(tmp_path, monkeypatch):
+    """--specs-only: sin red, lee los definition ya descargados y escribe un informe aparte."""
+    zstandard = __import__("pytest").importorskip("zstandard")
+    from tradinglab.futures import data_download as dd
+    script = _load("futures_data_download")
+    monkeypatch.setitem(dd.PACKAGES, "rb", (("definition", ("ES",), "2019-01-01", "2020-01-01"),))
+    csv = ("ts_recv,instrument_id,raw_symbol,instrument_class,min_price_increment,min_price_increment_amount,"
+           "unit_of_measure_qty\n2019-03-01T00:00:00Z,5002,ESH9,F,0.25,12.5,50\n")
+    folder = tmp_path / "raw" / "databento" / "GLBX.MDP3" / "definition" / "ES"
+    folder.mkdir(parents=True)
+    (folder / "a.csv.zst").write_bytes(zstandard.ZstdCompressor().compress(csv.encode("utf-8")))
+    md = script.specs_md("rb", script.definition_specs("rb", tmp_path))
+    assert "| ES | 1 | 0.25 | 12.5 | 50.0 |" in md
