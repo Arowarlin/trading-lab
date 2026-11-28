@@ -33,3 +33,31 @@ Responde OK NT8 cuando esté activa.
 
 Tras «OK NT8» y el último precio de MNQ:
 `.\.venv\Scripts\python.exe scripts\nt8_bridge_smoke.py --account Sim101 --price <precio> --stop-pts 20`
+
+## Prueba de humo
+
+**Fecha y hora:** 2026-11-28 15:26:20 (hora local, UTC-4; 14:26:20 America/New_York). Ejecutada **una sola vez**.
+
+**Comando:**
+
+```powershell
+.\.venv\Scripts\python.exe scripts\nt8_bridge_smoke.py --account Sim101 --price 26753.00 --stop-pts 20
+```
+
+**Salida literal** (la consola imprimió `¿` como `�` por la página de códigos):
+
+```text
+{"risk_ok": true, "reasons": [], "risk_usd": 42.0}
+Ack(intent_id='96940eb4-8b3a-453c-ada6-560db29ca243', broker_order_id=None, status='queued_nt8', reasons=())
+sin ack: ¿la estrategia TradingLabBridge está activa en Sim101 con ese BridgeDir?
+```
+
+- **Intent en cola:** `E:\tl-fut-s\data\futures\nt8_bridge\outbox\96940eb4-8b3a-453c-ada6-560db29ca243.json` (656 bytes, 15:26:20). Campos: `entry_price` 26.753,00; `stop_price` 26.733,00; `target_price` 26.783,00; `qty` 1; `dry_run` true; `nt_account` Sim101.
+- **Ack:** ninguno. `inbox` vacía a las 15:27:23 (más de 60 s después del envío). El `.json` sigue en `outbox` y no se ha movido a `.done`: la estrategia no lo ha procesado.
+- **Log de NT8:** última entrada 14:39:53, sin actividad posterior. Contiene `Simulation: Primary connection=Connected, Price feed=Connected`, `Automated trading disabled` y `Restoring workspace 'Getting Started (Basic)'`.
+
+**Aviso:** sin ack **no consta ninguna posición abierta**, así que no puedo afirmar que quede 1 MNQ en Sim101. El intent permanece en `outbox`; la NinjaScript no comprueba `exit_by` ni `dry_run`, de modo que si se reanudan los ticks (lunes) puede enviarse a mercado con stop 26.733 y objetivo 26.783 y dejar 1 MNQ en Sim101 con OCO. El operador debe neutralizarlo antes (detener la estrategia o retirar el `.json`) y, si aparece la posición, cerrarla a mano. No se ha borrado ni movido nada.
+
+**Causa:** no verificada. Hipótesis compatibles con la evidencia: (a) el Simulated Data Feed no genera ticks en sábado y `OnBarUpdate` no corre; (b) la estrategia no está activa en el gráfico (el workspace restaurado es `Getting Started (Basic)`). No se toca código ni se repite la prueba.
+
+**Siguiente:** el operador confirma la causa y neutraliza el intent pendiente; con mercado abierto (o Playback con datos) se repite **una** vez la prueba con un precio nuevo.
