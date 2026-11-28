@@ -1,0 +1,32 @@
+{
+ "RB-02-ES": {
+  "sessions_valid": 3291,
+  "events": 3341,
+  "tradable": 1707,
+  "coverage_min_pct": 99.74
+ },
+ "RB-02-GC": {
+  "sessions_valid": 3269,
+  "events": 3351,
+  "tradable": 1603,
+  "coverage_min_pct": 98.76
+ },
+ "RB-04-GC": {
+  "sessions_valid": 3213,
+  "events": 1871,
+  "tradable": 670,
+  "coverage_min_pct": 98.52
+ },
+ "RB-07-ES": {
+  "sessions_valid": 3269,
+  "events": 3238,
+  "tradable": 2546,
+  "coverage_min_pct": 99.34
+ },
+ "RB-08-ES": {
+  "sessions_valid": 3291,
+  "events": 2067,
+  "tradable": 1938,
+  "coverage_min_pct": 99.87
+ }
+}
