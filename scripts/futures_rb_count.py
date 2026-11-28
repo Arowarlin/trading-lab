@@ -5,7 +5,8 @@ Se ejecuta en el equipo del operador DESPUÉS de ``scripts/futures_data_download
     .\\.venv\\Scripts\\python.exe scripts\\futures_rb_count.py
 
 Lee ``data/futures/norm/ohlcv-1m/{ES,GC}.parquet``, corta el OOS-2 antes de nada, abre ``lab.db`` en solo
-lectura para la contaminación y escribe ``docs/futures/evidencia/rb_conteo.md``. No calcula ningún
+lectura para la contaminación y escribe ``docs/futures/evidencia/rb_conteo.md`` y ``.json`` (totales
+para el registro). No calcula ningún
 desenlace: eso es FUT-D3, después de que el operador registre la familia.
 """
 
@@ -40,6 +41,8 @@ def main() -> None:
     counts = rc.count_family(bars)
     md = rc.to_markdown(counts, rc.contamination(args.db), today=datetime.now(ZoneInfo("America/New_York")).date())
     Path(args.out).write_text(md, encoding="utf-8")
+    import json
+    Path(args.out).with_suffix(".json").write_text(json.dumps(rc.totals(counts), indent=1), encoding="utf-8")
     print(md)
 
 

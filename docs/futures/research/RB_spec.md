@@ -392,8 +392,8 @@ eventos (uno por sesión). Unilateral.
 | 3 | OP-4 ampliada: `ohlcv-1m` + `definition` de ES y GC de 2010-06 a 2026-11, con el coste exacto de FUT-B1 | operador | **aprobada (2026-11-28, ≈ 41,89 USD)**; descarga: `scripts/futures_data_download.py --package rb` en el equipo del operador |
 | 4 | Comisión por lado de MES y MGC | operador | **Sin datos** |
 | 5 | **FUT-D2:** conteo de eventos **sin desenlaces** y consulta de contaminación en `lab.db` (solo lectura) | Claude (código, 2026-11-28: `futures/rb_count.py`, `scripts/futures_rb_count.py`); lo ejecuta el operador tras la descarga | **CÓDIGO LISTO**; espera la descarga del paquete `rb` |
-| 6 | Fijar K y registrar `FUT-RB-1` (+K) | operador | BLOCKED (2-5) |
-| 7 | **FUT-D3:** evaluador único RB (calcula `R_net` una sola vez y escribe el informe con los criterios del §8) | OpenCode | BLOCKED (6) |
+| 6 | Fijar K y registrar `FUT-RB-1` (+K) | operador, con `scripts/futures_register.py --confirm` (registro congelado: K, t crítico y huellas de §4-§8, del código y del manifiesto) | BLOCKED (2-5) |
+| 7 | **FUT-D3:** evaluador único RB (calcula `R_net` una sola vez y escribe el informe con los criterios del §8) | Claude (código, 2026-11-28: `scripts/futures_rb_eval.py`; solo eventos operables del conteo D2; reserva la lectura IS antes de calcular) | **CÓDIGO LISTO**; ejecutar solo con aprobación explícita del operador (BLOCKED 6) |
 
 **Aceptación de FUT-D2:**
 - La salida no tiene ninguna columna de P&L, R, salida, objetivo alcanzado ni stop tocado; un test lo

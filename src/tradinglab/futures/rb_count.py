@@ -28,7 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..discovery.calendars import CME, early_close_hhmm, is_holiday
-from .research_b import Spec, cost_r, detect
+from .research_b import Event, Spec, cost_r, detect, evaluate_events
 
 NY = "America/New_York"
 OOS2_START = pd.Timestamp("2024-01-01", tz=NY)
@@ -94,7 +94,6 @@ def session_flags(bars: pd.DataFrame, windows: tuple[tuple[str, str], ...]) -> p
 
 def count_test(bars: pd.DataFrame, hypothesis: str, root: str) -> pd.DataFrame:
     """Conteo por año de una prueba de FUT-RB-1. Columnas: ``COLUMNS``; ninguna es un desenlace."""
-    spec = SPECS[root]
     flags = session_flags(bars, WINDOWS[(hypothesis, root)])
     years = sorted({d.year for d in flags.index}) if len(flags) else []
     out = pd.DataFrame(0, index=pd.Index(years, name="year"), columns=COLUMNS, dtype=float)
@@ -107,28 +106,65 @@ def count_test(bars: pd.DataFrame, hypothesis: str, root: str) -> pd.DataFrame:
         out.loc[year, "sessions_valid"] = len(f) - d3.sum() - d2.sum() - d1.sum()
         kept = f.loc[~d3]
         out.loc[year, "coverage_pct"] = round(100.0 * kept["present"].sum() / max(kept["expected"].sum(), 1), 2)
-    for ev in detect(bars, hypothesis, spec, gc=root == "GC"):
-        y, d = ev.session.year, ev.session
+    column = {"d1": "events_excl_d1", "d2": "events_excl_d2", "d3": "events_excl_d3",
+              "stop_lt_2_ticks": "stop_lt_2_ticks", "cost_filter": "cost_filter", "tradable": "tradable"}
+    for ev, status in classify_events(bars, hypothesis, root, flags):
+        y = ev.session.year
         if y not in out.index:
             continue
         out.loc[y, "events"] += 1
-        if d not in flags.index:
-            out.loc[y, "events_excl_d1"] += 1               # sin velas en la ventana: hueco total
-            continue
-        row = flags.loc[d]
-        if row["d3"]:
-            out.loc[y, "events_excl_d3"] += 1
-        elif row["d2"]:
-            out.loc[y, "events_excl_d2"] += 1
-        elif row["d1"]:
-            out.loc[y, "events_excl_d1"] += 1
-        elif abs(ev.entry - ev.stop) / spec.tick < 2:
-            out.loc[y, "stop_lt_2_ticks"] += 1
-        elif cost_r(ev, spec) > 0.25:
-            out.loc[y, "cost_filter"] += 1
-        else:
-            out.loc[y, "tradable"] += 1
+        out.loc[y, column[status]] += 1
     return out.astype({c: "int64" for c in COLUMNS if c != "coverage_pct"})
+
+
+def classify_events(bars: pd.DataFrame, hypothesis: str, root: str,
+                    flags: pd.DataFrame | None = None) -> list[tuple[Event, str]]:
+    """Cada evento con UNA etiqueta: d3, d2, d1, stop_lt_2_ticks, cost_filter o tradable (en ese orden)."""
+    spec = SPECS[root]
+    if flags is None:
+        flags = session_flags(bars, WINDOWS[(hypothesis, root)])
+    out = []
+    for ev in detect(bars, hypothesis, spec, gc=root == "GC"):
+        d = ev.session
+        if d not in flags.index:
+            status = "d1"                                    # sin velas en la ventana: hueco total
+        elif flags.loc[d, "d3"]:
+            status = "d3"
+        elif flags.loc[d, "d2"]:
+            status = "d2"
+        elif flags.loc[d, "d1"]:
+            status = "d1"
+        elif abs(ev.entry - ev.stop) / spec.tick < 2:
+            status = "stop_lt_2_ticks"
+        elif cost_r(ev, spec) > 0.25:
+            status = "cost_filter"
+        else:
+            status = "tradable"
+        out.append((ev, status))
+    return out
+
+
+SPLIT_C = date(2017, 1, 1)          # criterio (c): 2010-06-07 → 2016-12-31 y 2017-01-01 → 2023-12-31
+
+
+def evaluate_test(bars_raw: pd.DataFrame, hypothesis: str, root: str, *, t_crit: float,
+                  mu_star_r: float = 0.08) -> dict:
+    """FUT-D3 de una prueba: EXACTAMENTE los eventos operables del conteo D2 (mismas exclusiones)."""
+    bars = to_ny(bars_raw)
+    evs = [ev for ev, status in classify_events(bars, hypothesis, root) if status == "tradable"]
+    res = evaluate_events(evs, bars, SPECS[root], t_crit=t_crit, split=SPLIT_C, mu_star_r=mu_star_r)
+    return {"test": f"{hypothesis}-{root}", "tradable_events": len(evs), **res}
+
+
+def totals(counts: dict[tuple[str, str], pd.DataFrame]) -> dict[str, dict[str, float]]:
+    """Totales por prueba para el registro (JSON): sesiones válidas, eventos y operables."""
+    out = {}
+    for (h, root), df in counts.items():
+        tot = df.sum(numeric_only=True)
+        out[f"{h}-{root}"] = {"sessions_valid": int(tot["sessions_valid"]), "events": int(tot["events"]),
+                              "tradable": int(tot["tradable"]),
+                              "coverage_min_pct": float(df["coverage_pct"].min()) if len(df) else None}
+    return out
 
 
 def count_family(bars_by_root: dict[str, pd.DataFrame]) -> dict[tuple[str, str], pd.DataFrame]:
