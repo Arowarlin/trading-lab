@@ -31,10 +31,12 @@ def test_expiry(topstep):
 
 def test_blocking_unknowns_topstep(topstep):
     # FUT-A1b: las comisiones ya están verificadas (tabla TopstepX)
+    # 2026-11-28: plan de escalado de la XFA verificado (captura del operador): 2 / 3 / 5 lots según el saldo
     assert blocking_unknowns(topstep) == [
         "phases.funded.payout.processing_days",
-        "phases.funded.scaling_plan",
     ]
+    from tradinglab.prop_economics.rules import max_contracts_for
+    assert [max_contracts_for(topstep, "funded", p) for p in (0, 1499.99, 1500, 1999.99, 2000)] == [20, 20, 30, 30, 50]
     assert (topstep.commissions_per_side["MNQ"].value, topstep.commissions_per_side["NQ"].value) == (0.61, 1.89)
 
 

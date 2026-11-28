@@ -18,7 +18,14 @@ phases:
   funded:
     start_balance: {value: 0, status: verified}
     max_loss: {mode: trailing_eod, amount: 2000, lock_at: 0, lock_after_first_payout: true, status: verified}
-    scaling_plan: {status: sin_datos, note: "tabla publicada como imagen"}
+    scaling_plan:
+      status: verified
+      basis: profit_eod
+      note: "XFA empieza con saldo 0; 1 lot = 1 mini = 10 micros; el máximo sube en la sesión SIGUIENTE. Captura del centro de ayuda de Topstep pasada por el operador el 2026-11-28"
+      tiers:
+        - {min_profit: 0, mini: 2, micro: 20}
+        - {min_profit: 1500, mini: 3, micro: 30}
+        - {min_profit: 2000, mini: 5, micro: 50}
     max_accounts: {value: 5, status: verified}
     inactivity_close_days: {value: 30, status: verified}
     payout:

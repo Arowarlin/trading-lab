@@ -69,3 +69,24 @@ Tabla completa (3 firmas × 2 R:R × 2 tamaños × 4 ventajas): `sim/metodo_075.
    lleva a la flota (`lab propecon fleet`) con el Kelly exterior.
 3. **Aun así no sería una estrategia:** es la explotación de un contrato. Depende de reglas que la firma
    puede cambiar o hacer cumplir en cualquier momento, y de no tener ventaja negativa grande.
+
+## 5. Actualización · plan de escalado de la XFA verificado (2026-11-28)
+
+El operador pasó la tabla de Topstep: XFA de 50K con saldo < 1.500 → 2 lots; de 1.500 a 2.000 → 3; > 2.000 → 5 (1 lot =
+1 mini = 10 micros; el máximo sube en la sesión siguiente). Ya está en `topstep_50k_combine_xfa.yaml`.
+
+- **No cambia nada con 20 MNQ en la fondeada:** el primer nivel permite exactamente 20 micros. Las cifras de §2 se
+  repiten idénticas con el escalado (`sim/metodo_075_escalado.json`).
+- Solo afectaría a tamaños por encima de 20 MNQ con saldo < 1.500 (por ejemplo, el perfil «extremo» de risk/05).
+- **Sigue abierto:** la política de Topstep sobre prácticas prohibidas y la revisión de retiros (Sin datos) y los días
+  de proceso del retiro (supuesto: 3).
+
+**Cuántas cuentas hacen falta (Topstep, regla 0,825, sin ventaja, 12 meses):**
+
+| Fondeada | P(una cuenta cobra) | EV por cuenta | Cuentas para P(al menos una cobra) ≥ 80 % | Coste aproximado |
+|---|---:|---:|---:|---:|
+| 20 MNQ | 0,040 | +99,7 ± 11,1 | 40 | ≈ 3.700 USD |
+| 5 MNQ | 0,177 | +31,0 ± 3,1 | 9 | ≈ 840 USD |
+
+Con poco presupuesto, la versión de 5 MNQ en la fondeada es la que da una probabilidad razonable de cobrar algo; la de
+20 MNQ tiene más EV pero es una lotería salvo con muchas cuentas.
