@@ -133,3 +133,20 @@ Remote Control: la carpeta `E:\trading-lab` del equipo Arowarlin figura en la li
 sesiones en la nube (`not_available`). Pendiente de que el operador actualice la app de Windows o trabaje
 en una sesión local.
 
+
+## 2026-11-28 tarde · cadena S cerrada (sesión local en el PC del operador)
+
+- **S1 FUT-V0:** 3 fallos de entorno; OpenCode los arregló (`d81cf87`, suite 2470 passed).
+- **S2 FUT-B1:** coste Databento en `docs/futures/evidencia/databento_costes_2026-11.md` (34 filas, 0 errores).
+  Decide el operador (OP-4).
+- **S3 FUT-B3:** manifiesto de 9 parquet en `docs/futures/evidencia/manifest_futuros.md`; ninguno con
+  `instrument_id`. El script falla con `--data-dir` fuera del repo (`relative_to`): pendiente menor.
+- **S4 FUT-J4b:** VERDE en **Playback101** (ack en ~1 s; entrada llenada a 26766.75; stop y objetivo OCO).
+- **Decisión del operador:** NT 8.1.9 con inicio de sesión no tiene Sim101 → el puente acepta también
+  cuentas `DEMO*` (`ae8dc27`). Sigue siendo papel.
+- **FUT-J4c:** el stop y el objetivo se colocan tras el fill de la entrada, a la distancia del intent, y NT8
+  escribe `<id>.fill.json`. **Falta:** recompilar en NT8 (F5) y repetir la prueba de humo una vez en
+  `DEMO10109793` o `Playback101` (`--account DEMO10109793`).
+
+Siguiente sin bloqueo: carriles P1-P3 de `OPENCODE_PROMPTS.md` (OpenCode). Bloqueado: OP-4, OP-7 y lo que se
+lee con navegador.
