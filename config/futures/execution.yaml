@@ -13,6 +13,10 @@ firm_conditions_ack: []
 # Última entrada publicada por la firma, si es anterior a flat_by − margen (R08).
 last_entry_by:
   topstep_50k_combine_xfa: {value: "15:08 America/Chicago", status: verified, source: "docs/futures/research/propfirms_2026-11/topstep.md"}
+# OP-7: plataforma en la que opera cada adaptador de cada firma → tarifa de config/futures/fees.yaml.
+# Una firma o adaptador que no está aquí usa la comisión verificada de su programa (o se bloquea si no la hay).
+adapter_platform:
+  topstep: {projectx: topstepx, ticket: topstepx, paper: topstepx}
 # Adaptadores admitidos por firma (research/platform_matrix.md §2). `paper` siempre vale.
 # Cuentas de NinjaTrader que acepta el puente NT8: lista EXACTA, además del prefijo Sim/Playback/DEMO.
 # Solo cuentas de papel. Añadir una cuenta es decisión del operador (2026-11-28: las tres probadas).

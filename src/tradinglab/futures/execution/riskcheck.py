@@ -132,7 +132,7 @@ def check(intent: OrderIntent, program: Program, acc: AccountView, ctx: CheckCon
                                             or (not long and intent.target_price >= intent.entry_price)):
         reasons.append("target_side")
     # R15 costes
-    commission, _ = commission_per_side(program, intent.root, intent.adapter, cfg)
+    commission, _ = commission_per_side(program, intent.root, intent.adapter, cfg, on=intent.created_at.date())
     if commission is None or math.isnan(intent.risk_usd):
         reasons.append("cost_unknown")
     # R05 contratos (en micro-equivalentes; el programa cuenta en su unidad)

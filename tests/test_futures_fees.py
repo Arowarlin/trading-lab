@@ -81,3 +81,20 @@ def test_op7_report_is_reproducible_and_keeps_the_old_version():
     assert rows[("MNQ", 5)] == (pytest.approx(0.25), pytest.approx(2 * (0.61 + 0.50) / 10))     # 0,25 R antes
     md = mod.render()
     assert md == mod.render() and "| MGC (TopstepX) | 0.25 | 0.70 | 0.01 | 0.96 | 1.92 |" in md
+
+
+def test_risk_check_uses_platform_fee_table_and_never_another_firms():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from tradinglab.futures.execution.intent import commission_per_side, load_execution_config
+    cfg = load_execution_config()
+    topstep = load_program(ROOT / "config" / "prop_economics" / "programs" / "topstep_50k_combine_xfa.yaml")
+    lucid = load_program(ROOT / "config" / "prop_economics" / "programs" / "lucid_flex_50k.yaml")
+    on = datetime(2026, 12, 1, tzinfo=ZoneInfo("America/New_York")).date()
+    for adapter in ("projectx", "ticket", "paper"):
+        assert commission_per_side(topstep, "MGC", adapter, cfg, on=on) == (0.96, False)     # tabla TopstepX
+    assert commission_per_side(topstep, "NQ", "projectx", cfg, on=on) == (1.89, False)      # programa (FUT-A1b)
+    assert commission_per_side(topstep, "ES", "projectx", cfg, on=on) == (None, True)       # sin dato: bloquea
+    # otra firma: nunca la tarifa de TopstepX (Lucid no tiene MES verificado → supuesto solo en paper, o nada)
+    assert commission_per_side(lucid, "MES", "nt8", cfg, on=on) == (None, True)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import yaml
@@ -71,8 +71,23 @@ class OrderIntent:
         return self.qty * contract_spec(self.root).micro_eq
 
 
-def commission_per_side(program: Program, root: str, adapter: str, cfg: dict) -> tuple[float | None, bool]:
-    """(comisión por lado, supuesta). Sin dato verificado: en paper la del laboratorio; si no, None."""
+def commission_per_side(program: Program, root: str, adapter: str, cfg: dict,
+                        on: date | None = None) -> tuple[float | None, bool]:
+    """(coste all-in por lado, supuesto).
+
+    1. Si ``execution.yaml`` dice en qué plataforma opera ese adaptador para esa firma (``adapter_platform``) y
+       la tabla de OP-7 (``config/futures/fees.yaml``) tiene esa firma, plataforma e instrumento, manda la tabla.
+    2. Si no, la comisión verificada del programa de ESA firma (p. ej. NQ en Topstep, FUT-A1b). Nunca la de
+       otra firma ni la de otra plataforma de la tabla.
+    3. Sin dato verificado: en paper, el supuesto conservador del laboratorio (marcado); si no, None.
+    """
+    platform = ((cfg.get("adapter_platform") or {}).get(program.firm_id) or {}).get(adapter)
+    if platform is not None and on is not None:
+        from ..fees import FeeError, fee_for, load_fees
+        try:
+            return fee_for(load_fees(), firm=program.firm_id, platform=platform, instrument=root, on=on).all_in, False
+        except FeeError:
+            pass
     value = program.commissions_per_side.get(root)
     if value is not None and value.status not in {"sin_datos"} and value.value is not None:
         return float(value.value), False
@@ -91,7 +106,7 @@ def build_intent(*, program: Program, cfg: dict, strategy_id: str, hypothesis_id
     if created_at.tzinfo is None or exit_by.tzinfo is None:
         raise ValueError("las horas deben llevar zona")
     spec = contract_spec(root)
-    commission, assumed = commission_per_side(program, root, adapter, cfg)
+    commission, assumed = commission_per_side(program, root, adapter, cfg, on=created_at.date())
     slip_ticks = int(cfg.get("default_slippage_ticks", 1))
     cost_c = None if commission is None else 2 * commission + 2 * slip_ticks * spec.tick_value
     risk = None if cost_c is None else qty * abs(entry_price - stop_price) * spec.point_value + qty * cost_c

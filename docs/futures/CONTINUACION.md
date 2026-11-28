@@ -187,3 +187,10 @@ lee con navegador.
   REPETIRLO.
 - D3 está aprobada por el operador, con condiciones: auditoría de datos, conteo con OP-7 y registro.
 - Las horas 8:20 y 13:30 de GC siguen sin verificar. Mientras tanto, RB-02-GC y RB-04-GC no se registran.
+
+**Antes del registro (2026-11-28, Claude):**
+- **D3 completo:** placebo RB-02P, estrés informativos de 4 ticks y comisión ×1,5, y MDE con el σ observado.
+- **Puente al motor EV** (`futures/rb_pool.py`, `scripts/futures_rb_pool.py`): solo para pruebas candidatas,
+  después de la lectura IS.
+- **Control de riesgo por plataforma** (`adapter_platform` en `execution.yaml`): primero la tabla de OP-7 y
+  después la comisión verificada del programa de la misma firma. Nunca la de otra firma.
