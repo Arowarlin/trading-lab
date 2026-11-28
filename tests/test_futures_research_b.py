@@ -98,3 +98,16 @@ def test_evaluate_verdicts_on_synthetic_drift():
     res = evaluate(pd.concat(days), "RB-02", MES, t_crit=2.326, split=date(2022, 12, 1))
     assert res["n"] == 300 and res["mean_r"] > 0
     assert res["verdict"].startswith("candidata")
+
+
+def test_rb08_monday_uses_friday_close_not_sunday_evening():
+    """Con datos de Globex el domingo solo tiene nocturna (18:00-23:59): el lunes compara con el viernes."""
+    sessions = [day_bars(d.date().isoformat(), 100.0, {"12:00": (100.0, 104.0, 100.0, 100.0)})
+                for d in pd.bdate_range("2023-01-26", "2023-02-24")]           # termina el viernes 24
+    sunday = day_bars("2023-02-26", 103.0, start="18:00", end="23:59")
+    monday = day_bars("2023-02-27", 104.0, {"09:30": (104.0, 104.25, 103.75, 104.0),
+                                            "09:31": (104.0, 104.0, 103.75, 104.0)})
+    b = pd.concat(sessions + [sunday, monday])
+    evs = [e for e in detect(b, "RB-08", MES) if e.session == date(2023, 2, 27)]
+    assert len(evs) == 1 and evs[0].side == -1 and evs[0].target == 100.0      # cierre del viernes, no del domingo
+    assert [e for e in detect(b, "RB-07", MES) if e.session == date(2023, 2, 26)] == []

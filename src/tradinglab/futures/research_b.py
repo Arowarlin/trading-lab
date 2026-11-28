@@ -71,9 +71,12 @@ def detect(bars: pd.DataFrame, hypothesis: str, spec: Spec, *, gc: bool = False)
     order = sorted(days)
     out: list[Event] = []
     ranges: list[float] = []
+    # RB-07/RB-08 comparan con el cierre de la SESIÓN RTH anterior, no con el día de calendario anterior: con
+    # datos de Globex, el día anterior al lunes es el domingo (solo nocturna, sin 15:59) y los lunes se perderían.
+    prev_rth: pd.DataFrame | None = None
     for i, d in enumerate(order):
         day = days[d]
-        prev = days[order[i - 1]] if i > 0 else None
+        prev = days[order[i - 1]] if i > 0 else None      # RB-04: la nocturna empieza el día de calendario anterior
         m_r20 = float(np.median(ranges[-20:])) if len(ranges) >= 20 else None
         ev = None
         if hypothesis == "RB-02":
@@ -84,15 +87,15 @@ def detect(bars: pd.DataFrame, hypothesis: str, spec: Spec, *, gc: bool = False)
                 w = _window(day, o_s, c_s)
                 stop = w["low"].min() - spec.tick if side > 0 else w["high"].max() + spec.tick
                 ev = Event(hypothesis, d, side, _ts(d, e_s), float(nxt["open"]), float(stop), None, _ts(d, x_s))
-        elif hypothesis == "RB-07" and prev is not None and m_r20:
-            a, b, entry = _at(day, "09:59"), _at(prev, "15:59"), _at(day, "15:30")
+        elif hypothesis == "RB-07" and prev_rth is not None and m_r20:
+            a, b, entry = _at(day, "09:59"), _at(prev_rth, "15:59"), _at(day, "15:30")
             if a is not None and b is not None and entry is not None and a["close"] != b["close"]:
                 side = 1 if a["close"] > b["close"] else -1
                 dist = 0.25 * m_r20
                 ev = Event(hypothesis, d, side, _ts(d, "15:30"), float(entry["open"]),
                            float(entry["open"] - side * dist), None, _ts(d, "15:59"))
-        elif hypothesis == "RB-08" and prev is not None and m_r20:
-            op, pc, entry = _at(day, "09:30"), _at(prev, "15:59"), _at(day, "09:31")
+        elif hypothesis == "RB-08" and prev_rth is not None and m_r20:
+            op, pc, entry = _at(day, "09:30"), _at(prev_rth, "15:59"), _at(day, "09:31")
             if op is not None and pc is not None and entry is not None:
                 g = float(op["open"] - pc["close"])
                 if abs(g) >= 0.25 * m_r20 and g != 0:
@@ -107,6 +110,7 @@ def detect(bars: pd.DataFrame, hypothesis: str, spec: Spec, *, gc: bool = False)
         r = _rth_range(day)
         if r is not None:
             ranges.append(r)
+            prev_rth = day
     return out
 
 
