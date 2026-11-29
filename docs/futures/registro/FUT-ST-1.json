@@ -1,0 +1,39 @@
+{
+ "family": "FUT-ST-1",
+ "registered_on": "2026-11-29",
+ "status": "registered",
+ "tests": [
+  "ST1-NQ"
+ ],
+ "k": 1,
+ "alpha": 0.05,
+ "t_crit": 1.6449,
+ "n_min": 1400,
+ "tradable": {
+  "ST1-NQ": 1718
+ },
+ "frozen": [
+  {
+   "path": "docs/futures/research/CF_ST1_spec.md",
+   "from": "## 4.",
+   "to": "## 9.",
+   "sha256": "541ea642cb82910049a9806979c982d16d5a218f3deb25369d33b8b61c9f5b4d"
+  },
+  {
+   "path": "src/tradinglab/futures/stage_analysis.py",
+   "sha256": "0f3f3b9f4812e5e8181ccf92c30fa55e0f0c2ac00b9af0cb2d95faaba058630f"
+  },
+  {
+   "path": "src/tradinglab/futures/m1_exec.py",
+   "sha256": "e5462072005ff4f5982074406f7ae4a70426eb0e13fa97b4da7ef9552b865fe2"
+  },
+  {
+   "path": "src/tradinglab/futures/round_levels.py",
+   "sha256": "4608b3845831a40602f622aa6d167eef5d61569c61362408847b44360bf9b817"
+  }
+ ],
+ "data_manifest": {
+  "path": "docs/futures/evidencia/manifest_futuros.jsonl",
+  "sha256": "22c1bc5976b7e186329967ce96fc293d41eba57968400cda90734003ea986961"
+ }
+}

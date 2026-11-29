@@ -1,0 +1,39 @@
+{
+ "family": "FUT-FP-1",
+ "registered_on": "2026-11-29",
+ "status": "registered",
+ "tests": [
+  "FP1-NQ"
+ ],
+ "k": 1,
+ "alpha": 0.05,
+ "t_crit": 1.6449,
+ "n_min": 800,
+ "tradable": {
+  "FP1-NQ": 934
+ },
+ "frozen": [
+  {
+   "path": "docs/futures/research/CF_FP1_spec.md",
+   "from": "## 4.",
+   "to": "## 9.",
+   "sha256": "901ae41d9424aead4ad366b23f1df5bf5d93572c27aa3f97658c2d4c433dd42e"
+  },
+  {
+   "path": "src/tradinglab/futures/fair_price.py",
+   "sha256": "6d91ce34f92a3f178075463f44abff1caf5c699171cc583547bb75ce93c08474"
+  },
+  {
+   "path": "src/tradinglab/futures/m1_exec.py",
+   "sha256": "e5462072005ff4f5982074406f7ae4a70426eb0e13fa97b4da7ef9552b865fe2"
+  },
+  {
+   "path": "src/tradinglab/futures/round_levels.py",
+   "sha256": "4608b3845831a40602f622aa6d167eef5d61569c61362408847b44360bf9b817"
+  }
+ ],
+ "data_manifest": {
+  "path": "docs/futures/evidencia/manifest_futuros.jsonl",
+  "sha256": "22c1bc5976b7e186329967ce96fc293d41eba57968400cda90734003ea986961"
+ }
+}

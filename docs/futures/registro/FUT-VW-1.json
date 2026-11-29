@@ -1,0 +1,39 @@
+{
+ "family": "FUT-VW-1",
+ "registered_on": "2026-11-29",
+ "status": "registered",
+ "tests": [
+  "VW1-NQ"
+ ],
+ "k": 1,
+ "alpha": 0.05,
+ "t_crit": 1.6449,
+ "n_min": 1000,
+ "tradable": {
+  "VW1-NQ": 1142
+ },
+ "frozen": [
+  {
+   "path": "docs/futures/research/CF_VW1_spec.md",
+   "from": "## 4.",
+   "to": "## 9.",
+   "sha256": "2c07fb6b1fd4a27b821362f61a30f27921d34d06532e66ebde4c1c1d9e5db337"
+  },
+  {
+   "path": "src/tradinglab/futures/vwap_pullback.py",
+   "sha256": "90615a0fc4f46b6c19a7ca4217643af8e140fea1867f0aa98240faf8ffb80332"
+  },
+  {
+   "path": "src/tradinglab/futures/m1_exec.py",
+   "sha256": "e5462072005ff4f5982074406f7ae4a70426eb0e13fa97b4da7ef9552b865fe2"
+  },
+  {
+   "path": "src/tradinglab/futures/round_levels.py",
+   "sha256": "4608b3845831a40602f622aa6d167eef5d61569c61362408847b44360bf9b817"
+  }
+ ],
+ "data_manifest": {
+  "path": "docs/futures/evidencia/manifest_futuros.jsonl",
+  "sha256": "22c1bc5976b7e186329967ce96fc293d41eba57968400cda90734003ea986961"
+ }
+}
