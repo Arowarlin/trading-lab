@@ -53,13 +53,45 @@ FROZEN: dict[str, tuple[dict[str, str], ...]] = {
         {"path": "src/tradinglab/futures/round_breaks.py"},
         {"path": "src/tradinglab/futures/round_levels.py"},
     ),
+    "FUT-MM-1": (
+        {"path": "docs/futures/research/CF_MM1_spec.md", "from": "## 4.", "to": "## 9."},
+        {"path": "src/tradinglab/futures/mbb_ote.py"},
+        {"path": "src/tradinglab/futures/m1_exec.py"},
+        {"path": "src/tradinglab/futures/round_levels.py"},
+    ),
+    "FUT-ST-1": (
+        {"path": "docs/futures/research/CF_ST1_spec.md", "from": "## 4.", "to": "## 9."},
+        {"path": "src/tradinglab/futures/stage_analysis.py"},
+        {"path": "src/tradinglab/futures/m1_exec.py"},
+        {"path": "src/tradinglab/futures/round_levels.py"},
+    ),
+    "FUT-VW-1": (
+        {"path": "docs/futures/research/CF_VW1_spec.md", "from": "## 4.", "to": "## 9."},
+        {"path": "src/tradinglab/futures/vwap_pullback.py"},
+        {"path": "src/tradinglab/futures/m1_exec.py"},
+        {"path": "src/tradinglab/futures/round_levels.py"},
+    ),
+    "FUT-VA-1": (
+        {"path": "docs/futures/research/CF_VA1_spec.md", "from": "## 4.", "to": "## 9."},
+        {"path": "src/tradinglab/futures/value_area_reversion.py"},
+        {"path": "src/tradinglab/futures/m1_exec.py"},
+        {"path": "src/tradinglab/futures/round_levels.py"},
+    ),
+    "FUT-FP-1": (
+        {"path": "docs/futures/research/CF_FP1_spec.md", "from": "## 4.", "to": "## 9."},
+        {"path": "src/tradinglab/futures/fair_price.py"},
+        {"path": "src/tradinglab/futures/m1_exec.py"},
+        {"path": "src/tradinglab/futures/round_levels.py"},
+    ),
 }
-K_MAX = {"FUT-RB-1": 5, "FUT-RA-1": 6, "FUT-RN-1": 1, "FUT-RN-2": 1, "FUT-RN-3": 1}
-N_MIN = {"FUT-RB-1": 2258, "FUT-RA-1": 2261, "FUT-RN-1": 890, "FUT-RN-2": 1045, "FUT-RN-3": 890}
+K_MAX = {"FUT-RB-1": 5, "FUT-RA-1": 6, "FUT-RN-1": 1, "FUT-RN-2": 1, "FUT-RN-3": 1, "FUT-MM-1": 1, "FUT-ST-1": 1, "FUT-VW-1": 1, "FUT-VA-1": 1, "FUT-FP-1": 1}
+N_MIN = {"FUT-RB-1": 2258, "FUT-RA-1": 2261, "FUT-RN-1": 890, "FUT-RN-2": 1045, "FUT-RN-3": 890, "FUT-MM-1": 540, "FUT-ST-1": 1400, "FUT-VW-1": 1000, "FUT-VA-1": 750, "FUT-FP-1": 800}
 # Manifiesto de datos que congela cada familia (FUT-RN-1 usa el NQ M1 de la caché, con su hash en FUT-B3)
 DATA_MANIFEST = {"FUT-RN-1": "docs/futures/evidencia/manifest_futuros.jsonl",
                  "FUT-RN-2": "docs/futures/evidencia/manifest_futuros.jsonl",
-                 "FUT-RN-3": "docs/futures/evidencia/manifest_futuros.jsonl"}
+                 "FUT-RN-3": "docs/futures/evidencia/manifest_futuros.jsonl",
+                 **{f: "docs/futures/evidencia/manifest_futuros.jsonl"
+                    for f in ("FUT-MM-1", "FUT-ST-1", "FUT-VW-1", "FUT-VA-1", "FUT-FP-1")}}
 
 
 class PreregError(RuntimeError):

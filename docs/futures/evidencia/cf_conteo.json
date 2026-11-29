@@ -1,0 +1,19 @@
+{
+ "MM1-NQ": {
+  "tradable": 192,
+  "sessions_valid": 3233
+ },
+ "ST1-NQ": {
+  "tradable": 1718,
+  "days": 3219
+ },
+ "VW1-NQ": {
+  "tradable": 1142
+ },
+ "VA1-NQ": {
+  "tradable": 1374
+ },
+ "FP1-NQ": {
+  "tradable": 934
+ }
+}
