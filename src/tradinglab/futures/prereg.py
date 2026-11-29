@@ -39,9 +39,15 @@ FROZEN: dict[str, tuple[dict[str, str], ...]] = {
         {"path": "src/tradinglab/futures/research_a.py"},
         {"path": "src/tradinglab/futures/research_a_eval.py"},
     ),
+    "FUT-RN-1": (
+        {"path": "docs/futures/research/RN_spec.md", "from": "## 4.", "to": "## 9."},
+        {"path": "src/tradinglab/futures/round_levels.py"},
+    ),
 }
-K_MAX = {"FUT-RB-1": 5, "FUT-RA-1": 6}
-N_MIN = {"FUT-RB-1": 2258, "FUT-RA-1": 2261}
+K_MAX = {"FUT-RB-1": 5, "FUT-RA-1": 6, "FUT-RN-1": 1}
+N_MIN = {"FUT-RB-1": 2258, "FUT-RA-1": 2261, "FUT-RN-1": 890}
+# Manifiesto de datos que congela cada familia (FUT-RN-1 usa el NQ M1 de la caché, con su hash en FUT-B3)
+DATA_MANIFEST = {"FUT-RN-1": "docs/futures/evidencia/manifest_futuros.jsonl"}
 
 
 class PreregError(RuntimeError):

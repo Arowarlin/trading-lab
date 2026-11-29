@@ -1,0 +1,667 @@
+//@version=6
+// ============================================================================
+//  Estrategia 80/20 · Modelo Okala  (NQ / MNQ / NAS100)          v3 · ESTRATEGIA
+//  Timeframe: ENTRADAS en 200 segundos (o 3 minutos) · estructura en 10 minutos
+//
+//  Reversión a la media en los niveles xx20 / xx80.
+//  Entradas: reacción en nivel · horquilla · sección transversal · patrón H.
+//  Imanes: velas de reparación y cruces sin probar.
+//  Riesgo: SL fijo 10 pts · contratos según $ por grado · salidas parciales
+//  como Okala (TP1 +15 cubre riesgo → BE · TP2 +30 · TP3 imán).
+//  Incluye: backtest, límite diario, filtro de noticias, alertas JSON.
+// ============================================================================
+strategy("Estrategia 80/20 · Modelo Okala", shorttitle = "80/20", overlay = true, initial_capital = 50000, currency = currency.USD, commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1, process_orders_on_close = true, pyramiding = 0, margin_long = 0, margin_short = 0, max_bars_back = 500, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
+
+//────────────────────────────── Paleta ──────────────────────────────
+const string TZ      = "America/New_York"
+const color  C_LONG  = #26a69a
+const color  C_SHORT = #ef5350
+const color  C_MUTED = #787b86
+const color  C_TEXT  = #d1d4dc
+const color  C_PANEL = #1e222d
+const color  C_WARN  = #ffd600
+const color  C_L20   = #4caf50
+const color  C_L80   = #f44336
+const color  C_REP   = #e040fb
+const color  C_CROSS = #fdd835
+
+//────────────────────────────── Inputs ──────────────────────────────
+const string G1 = "1 · Sesiones (hora de Nueva York)"
+const string G2 = "2 · Riesgo y contratos"
+const string G3 = "3 · Protección de la cuenta"
+const string G4 = "4 · Niveles 80/20"
+const string G5 = "5 · Configuraciones"
+const string G6 = "6 · Señal"
+const string G7 = "7 · Visual"
+
+sess1   = input.session("0930-1200", "Sesión principal (apertura NY)", group = G1, display = display.none)
+usePre  = input.bool(false, "Incluir premarket 09:00–09:30", group = G1, display = display.none)
+useS2   = input.bool(false, "Operar la tarde", group = G1, display = display.none)
+sess2   = input.session("1330-1600", "Sesión de la tarde", group = G1, display = display.none)
+
+riskA   = input.float(500, "Riesgo por operación A+ ($)", minval = 1, group = G2, display = display.none)
+riskB   = input.float(425, "Riesgo por operación B ($)", minval = 1, group = G2, display = display.none)
+riskC   = input.float(350, "Riesgo por operación C ($)", minval = 1, group = G2, display = display.none)
+pvOver  = input.float(0.0, "Valor del punto por contrato (0 = automático: MNQ 2 · NQ 20)", minval = 0, group = G2, display = display.none)
+mirrorMode = input.string("Automático", "Calcular como futuro (si el gráfico es CFD/índice)", options = ["Automático", "Activado", "Desactivado"], group = G2, display = display.none)
+futSym     = input.symbol("CME_MINI:MNQ1!", "Futuro de referencia para el diferencial", group = G2, display = display.none)
+futUnit    = input.string("MNQ", "Contratos en", options = ["MNQ", "NQ"], group = G2, display = display.none)
+basisLen   = input.int(30, "Suavizado del diferencial CFD → futuro (velas)", minval = 1, group = G2, display = display.none)
+maxQty  = input.int(20, "Contratos máximos", minval = 1, group = G2, display = display.none)
+slModeV = input.string("Adaptativo (ATR 10m)", "Modo de stop", options = ["Adaptativo (ATR 10m)", "Fijo"], group = G2, display = display.none)
+slAtrM  = input.float(0.8, "Stop adaptativo = x ATR(14) de 10 minutos", minval = 0.1, step = 0.1, group = G2, display = display.none)
+slMinP  = input.float(15.0, "Stop mínimo (puntos)", minval = 1, group = G2, display = display.none)
+slMaxP  = input.float(45.0, "Stop máximo (puntos)", minval = 1, group = G2, display = display.none)
+slFix   = input.float(10.0, "Stop en modo Fijo (puntos)", minval = 1, group = G2, display = display.none)
+tp1R    = input.float(1.5, "TP1 en R (cubre el riesgo → BE)", minval = 0.5, step = 0.1, group = G2, display = display.none)
+tp2R    = input.float(3.0, "TP2 en R", minval = 0.5, step = 0.1, group = G2, display = display.none)
+tp3R    = input.float(5.0, "TP3 en R si no hay imán", minval = 1, step = 0.5, group = G2, display = display.none)
+tp3MaxR = input.float(8.0, "Distancia máx. para buscar imán TP3 (R)", minval = 2, step = 0.5, group = G2, display = display.none)
+beAfter = input.bool(true, "Mover SL a punto de equilibrio al tocar TP1", group = G2, display = display.none)
+lockTp2 = input.bool(true, "Al tocar TP2, subir el SL del corredor a TP1", group = G2, display = display.none)
+
+dailyLoss = input.float(1000, "Pérdida máxima diaria ($)", minval = 0, group = G3, display = display.none)
+dailyTgt  = input.float(0, "Ganancia diaria para parar ($, 0 = sin tope)", minval = 0, group = G3, display = display.none)
+maxLossN  = input.int(3, "Pérdidas máximas por día", minval = 1, group = G3, display = display.none)
+useNews   = input.bool(true, "Bloquear ventanas de noticias", group = G3, display = display.none)
+newsSess  = input.string("0828-0835,0958-1003", "Ventanas de noticias (HHMM-HHMM, separadas por coma)", group = G3, display = display.none)
+fomcDay   = input.bool(false, "Hoy hay FOMC (bloquear 13:55–14:30)", group = G3, display = display.none)
+
+lvA       = input.int(20, "Nivel A (últimos 2 dígitos)", minval = 0, maxval = 99, group = G4, display = display.none)
+lvB       = input.int(80, "Nivel B (últimos 2 dígitos)", minval = 0, maxval = 99, group = G4, display = display.none)
+useMidSig = input.bool(false, "Usar también 00 / 50 como niveles de señal", group = G4, display = display.none)
+touchTol  = input.float(3.0, "Tolerancia: puntos antes del nivel que cuentan como toque", minval = 0, group = G4, display = display.none)
+maxPierceIn = input.float(5.0, "Penetración mínima permitida a través del nivel (se amplía con el stop)", minval = 0, group = G4, display = display.none)
+
+capPts    = input.float(50.0, "Horquilla: movimiento previo mínimo (puntos)", minval = 0, group = G5, display = display.none)
+capLook   = input.int(6, "Horquilla: velas del movimiento previo", minval = 2, group = G5, display = display.none)
+wickPct   = input.float(0.5, "Mecha ≥ % del rango (horquilla y H)", minval = 0.1, maxval = 0.95, step = 0.05, group = G5, display = display.none)
+bodyPct   = input.float(0.35, "Horquilla: cuerpo ≤ % del rango", minval = 0.05, maxval = 0.9, step = 0.05, group = G5, display = display.none)
+forkTol   = input.float(3.0, "Horquilla: tolerancia del retest", minval = 0, group = G5, display = display.none)
+hLook     = input.int(8, "Patrón H: velas para buscar el rechazo", minval = 2, group = G5, display = display.none)
+crossBody = input.float(0.8, "Cruce: cuerpo de cada vela ≥ x ATR", minval = 0.1, step = 0.1, group = G5, display = display.none)
+crossGap  = input.float(1.0, "Cruce: separación máx. cierre→apertura", minval = 0, group = G5, display = display.none)
+repTol    = input.float(0.25, "Reparación: mecha máxima en la apertura", minval = 0, group = G5, display = display.none)
+repBody   = input.float(0.3, "Reparación: cuerpo ≥ x ATR", minval = 0, step = 0.1, group = G5, display = display.none)
+magMax    = input.int(40, "Imanes guardados (máx.)", minval = 5, group = G5, display = display.none)
+
+minConf   = input.int(2, "Confluencias mínimas", minval = 1, maxval = 4, group = G6, display = display.none)
+cooldown  = input.int(3, "Velas mínimas entre señales", minval = 1, group = G6, display = display.none)
+minAtr    = input.float(0.0, "ATR(14) mínimo (0 = sin filtro)", minval = 0, group = G6, display = display.none)
+maxBars   = input.int(60, "Cerrar la operación tras N velas", minval = 10, group = G6, display = display.none)
+showAdd   = input.bool(true, "Marcar puntos para añadir (operación en BE)", group = G6, display = display.none)
+reqLevel  = input.bool(true, "Exigir un nivel 20/80 en cada entrada (núcleo de la estrategia)", group = G6, display = display.none)
+lossCool  = input.int(15, "Pausa del mismo lado tras un stop (velas)", minval = 0, group = G6, display = display.none)
+useRange  = input.bool(false, "Limitar el backtest a un rango de fechas (prueba fuera de muestra)", group = "8 · Validación", display = display.none)
+rStart    = input.time(timestamp("01 Jan 2026 00:00 -0500"), "Desde", group = "8 · Validación", display = display.none)
+rEnd      = input.time(timestamp("31 Dec 2027 00:00 -0500"), "Hasta", group = "8 · Validación", display = display.none)
+
+showDash  = input.bool(true, "Panel de estado", group = G7, display = display.none)
+dashPos   = input.string("Arriba derecha", "Posición del panel", options = ["Arriba derecha", "Abajo derecha", "Arriba izquierda", "Abajo izquierda"], group = G7, display = display.none)
+showLv    = input.bool(true, "Niveles 20/80", group = G7, display = display.none)
+showMid   = input.bool(false, "Niveles intermedios 00/50", group = G7, display = display.none)
+lvRange   = input.int(2, "Centenas a dibujar arriba y abajo", minval = 1, maxval = 10, group = G7, display = display.none)
+lvBack    = input.int(150, "Largo de los niveles hacia atrás (velas)", minval = 20, maxval = 2000, group = G7, display = display.none)
+showMag   = input.bool(true, "Imanes abiertos cerca del precio", group = G7, display = display.none)
+showSess  = input.bool(true, "Sombrear la sesión operable", group = G7, display = display.none)
+
+//────────────────────────────── Utilidades ──────────────────────────────
+f_usd(float v) => (v < 0 ? "-$" : "$") + str.tostring(math.abs(v), "#,##0")
+inSess(string s) => not na(time(timeframe.period, s, TZ))
+f_tf() =>
+    int sec = timeframe.in_seconds()
+    sec < 60 or sec % 60 != 0 ? str.tostring(sec) + "s" : sec < 3600 ? str.tostring(sec / 60) + "m" : sec < 86400 ? str.tostring(sec / 3600) + "h" : timeframe.period
+f_pos(string p) => p == "Arriba derecha" ? position.top_right : p == "Abajo derecha" ? position.bottom_right : p == "Arriba izquierda" ? position.top_left : position.bottom_left
+lvlOffset(int j) => j == 0 ? float(lvA) : j == 1 ? float(lvB) : j == 2 ? 0.0 : 50.0
+gIdx(string g) => g == "A+" ? 0 : g == "B" ? 1 : 2
+// ── Modo espejo: gráfico CFD/índice en tiempo real, cálculos en precio y $ del futuro ──
+mirror = mirrorMode == "Activado" or (mirrorMode == "Automático" and syminfo.type != "futures")
+futC   = request.security(futSym, timeframe.period, close, gaps = barmerge.gaps_on, ignore_invalid_symbol = true)
+var float basisEma = na
+if mirror and not na(futC)
+    float d = futC - close
+    basisEma := na(basisEma) ? d : basisEma + (d - basisEma) * 2.0 / (basisLen + 1)
+bas      = mirror ? nz(basisEma) : 0.0
+pv       = mirror ? (futUnit == "NQ" ? 20.0 : 2.0) : (pvOver > 0 ? pvOver : syminfo.pointvalue)
+unitName = mirror ? futUnit : syminfo.root
+// En modo espejo las órdenes del backtest se escalan para que el P&L en $ sea igual al del futuro
+qMult    = mirror and syminfo.pointvalue > 0 ? pv / syminfo.pointvalue : 1.0
+// Precio del gráfico → precio del futuro (redondeado al tick de 0.25)
+f_m(float p) => mirror ? math.round((p + bas) / 0.25) * 0.25 : p
+f_fmt(float p) => mirror ? str.tostring(f_m(p), "#,##0.00") : str.tostring(p, format.mintick)
+
+// Volatilidad real: ATR(14) de 10 minutos (vela cerrada, sin repintado)
+atr10  = request.security(mirror ? futSym : syminfo.tickerid, "10", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+slPts  = slModeV == "Fijo" ? slFix : math.min(slMaxP, math.max(slMinP, math.round(slAtrM * nz(atr10, slMinP) * 4) / 4.0))
+tp1Pts = tp1R * slPts
+tp2Pts = tp2R * slPts
+tp3Def = tp3R * slPts
+tp3Max = tp3MaxR * slPts
+maxPierce = math.max(maxPierceIn, 0.25 * slPts)
+
+f_qty(string grade) =>
+    float usd = grade == "A+" ? riskA : grade == "B" ? riskB : riskC
+    math.min(maxQty, int(math.floor(usd / (slPts * pv))))
+
+// Reparto de salidas al estilo Okala: 3 → 2/0/1 · 4 → 2/1/1 · 20 → 10/5/5
+f_split(int n) =>
+    int q1 = n - int(math.floor(n / 2.0))
+    int r  = n - q1
+    int q2 = r >= 2 ? int(math.floor(r / 2.0)) : 0
+    [q1, q2, r - q2]
+
+//────────────────────────────── Sesión y protección ──────────────────────────────
+inTrade = inSess(sess1) or (usePre and inSess("0900-0930")) or (useS2 and inSess(sess2))
+inLunch = inSess("1200-1330")
+bgcolor(showSess and inTrade ? color.new(#2962ff, 95) : na, title = "Sesión operable")
+
+nyDay    = dayofmonth(time, TZ)
+newNyDay = nyDay != nyDay[1]
+
+var float dayStart  = 0.0
+var int   dayLosses = 0
+if newNyDay
+    dayStart  := strategy.netprofit
+    dayLosses := 0
+dayPnL    = strategy.netprofit + strategy.openprofit - dayStart
+blockLoss = dailyLoss > 0 and dayPnL <= -dailyLoss
+blockTgt  = dailyTgt > 0 and dayPnL >= dailyTgt
+blockN    = dayLosses >= maxLossN
+inNews    = (useNews and inSess(newsSess)) or (fomcDay and inSess("1355-1430"))
+blocked   = blockLoss or blockTgt or blockN or inNews
+blockTxt  = blockLoss ? "⛔ Pérdida diaria alcanzada" : blockTgt ? "⛔ Meta diaria alcanzada" : blockN ? "⛔ Máx. pérdidas del día" : inNews ? "⛔ Ventana de noticias" : "✔ Libre para operar"
+
+atr   = ta.atr(14)
+rng   = high - low
+body  = math.abs(close - open)
+volOk = minAtr == 0 or atr >= minAtr
+
+//────────────────────────────── Niveles ──────────────────────────────
+f_findLevel(bool isLong) =>
+    float res  = na
+    float base = math.floor(((isLong ? low : high) + bas) / 100) * 100
+    for k = -1 to 1
+        for j = 0 to 3
+            if j >= 2 and not useMidSig
+                continue
+            float L = base + k * 100 + lvlOffset(j) - bas
+            bool hit = isLong ? (low <= L + touchTol and low >= L - maxPierce and open > L and close > L and (close - low) >= 0.5 * rng) : (high >= L - touchTol and high <= L + maxPierce and open < L and close < L and (high - close) >= 0.5 * rng)
+            if hit and na(res)
+                res := L
+    res
+
+f_nearLevel(float p, float tol) =>
+    bool r = false
+    float base = math.floor((p + bas) / 100) * 100
+    for k = -1 to 1
+        for j = 0 to 3
+            if j >= 2 and not useMidSig
+                continue
+            if math.abs(p - (base + k * 100 + lvlOffset(j) - bas)) <= tol
+                r := true
+    r
+
+f_nextLevel(float p, bool up) =>
+    float best = na
+    float base = math.floor((p + bas) / 100) * 100
+    for k = -1 to 2
+        for j = 0 to 1
+            float L = base + k * 100 + lvlOffset(j) - bas
+            if up and L > p and (na(best) or L < best)
+                best := L
+            if not up and L < p and (na(best) or L > best)
+                best := L
+    best
+
+levelL = f_findLevel(true)
+levelS = f_findLevel(false)
+
+// Estadística del día: cuántas reacciones tuvo cada nivel
+var array<float> rxLvl = array.new<float>()
+var array<int>   rxCnt = array.new<int>()
+var array<int>   rxBar = array.new<int>()
+if newNyDay
+    rxLvl.clear()
+    rxCnt.clear()
+    rxBar.clear()
+// Cuenta una reacción solo si pasaron al menos 10 velas desde la anterior en ese nivel
+f_rxAdd(float L) =>
+    int idx = rxLvl.indexof(L)
+    if idx < 0
+        rxLvl.push(L)
+        rxCnt.push(1)
+        rxBar.push(bar_index)
+    else if bar_index - rxBar.get(idx) >= 10
+        rxCnt.set(idx, rxCnt.get(idx) + 1)
+        rxBar.set(idx, bar_index)
+    L
+f_rxGet(float L) =>
+    int idx = rxLvl.indexof(L)
+    idx < 0 ? 0 : rxCnt.get(idx)
+if not na(levelL)
+    f_rxAdd(math.round(levelL + bas))
+if not na(levelS)
+    f_rxAdd(math.round(levelS + bas))
+
+//────────────────────────────── Imanes ──────────────────────────────
+// kind 1 = reparación arriba · -1 = reparación abajo · 2 = cruce alcista · -2 = cruce bajista
+type Mag
+    float lvl
+    int   bar
+    int   kind
+
+var array<Mag> mags = array.new<Mag>()
+
+f_addMag(float lvl, int kind) =>
+    mags.push(Mag.new(lvl, bar_index, kind))
+    if mags.size() > magMax
+        mags.shift()
+    lvl
+
+float crossL = na
+float crossS = na
+if mags.size() > 0
+    for i = mags.size() - 1 to 0
+        Mag m = mags.get(i)
+        bool done = false
+        if bar_index > m.bar
+            if m.kind == 1 and high >= m.lvl
+                done := true
+            else if m.kind == -1 and low <= m.lvl
+                done := true
+            else if m.kind == 2 and bar_index - m.bar >= 2 and low <= m.lvl + touchTol
+                if low >= m.lvl - maxPierce and close > m.lvl and na(crossL)
+                    crossL := m.lvl
+                done := true
+            else if m.kind == -2 and bar_index - m.bar >= 2 and high >= m.lvl - touchTol
+                if high <= m.lvl + maxPierce and close < m.lvl and na(crossS)
+                    crossS := m.lvl
+                done := true
+        if done
+            mags.remove(i)
+
+if close < open and high - open <= repTol and body >= repBody * atr
+    f_addMag(open, 1)
+if close > open and open - low <= repTol and body >= repBody * atr
+    f_addMag(open, -1)
+
+strongBull = close > open and body >= crossBody * atr
+strongBear = close < open and body >= crossBody * atr
+if strongBull and strongBull[1] and math.abs(open - close[1]) <= crossGap
+    f_addMag(close[1], 2)
+if strongBear and strongBear[1] and math.abs(open - close[1]) <= crossGap
+    f_addMag(close[1], -2)
+
+//────────────────────────────── Horquilla y patrón H ──────────────────────────────
+rng1      = high[1] - low[1]
+initLong  = rng1 > 0 and (math.min(open[1], close[1]) - low[1]) >= wickPct * rng1 and math.abs(close[1] - open[1]) <= bodyPct * rng1
+initShort = rng1 > 0 and (high[1] - math.max(open[1], close[1])) >= wickPct * rng1 and math.abs(close[1] - open[1]) <= bodyPct * rng1
+capDown   = ta.highest(high, capLook)[1] - low[1] >= capPts
+capUp     = high[1] - ta.lowest(low, capLook)[1] >= capPts
+forkL     = initLong and capDown and low >= low[1] and low <= low[1] + forkTol and high > high[1] and close > open
+forkS     = initShort and capUp and high <= high[1] and high >= high[1] - forkTol and low < low[1] and close < open
+
+// H bajista: rechazo con mecha superior reciente → máximo más bajo → vela bajista (y al revés)
+upRej  = rng > 0.5 * atr and (high - math.max(open, close)) >= wickPct * rng
+dnRej  = rng > 0.5 * atr and (math.min(open, close) - low) >= wickPct * rng
+bsUp   = ta.barssince(upRej)
+bsDn   = ta.barssince(dnRej)
+hShort = not na(bsUp) and bsUp >= 1 and bsUp <= hLook and high < high[math.min(bsUp, 499)] and close < open
+hLong  = not na(bsDn) and bsDn >= 1 and bsDn <= hLook and low > low[math.min(bsDn, 499)] and close > open
+
+f_tp3(bool isLong, float e, float t2) =>
+    float lim  = isLong ? e + tp3Max : e - tp3Max
+    float best = na
+    string nm  = ""
+    for m in mags
+        bool ok = isLong ? (m.lvl > t2 and m.lvl <= lim) : (m.lvl < t2 and m.lvl >= lim)
+        if ok and (na(best) or (isLong ? m.lvl < best : m.lvl > best))
+            best := m.lvl
+            nm   := m.kind == 1 or m.kind == -1 ? "reparación" : "cruce sin probar"
+    float base = math.floor((e + bas) / 100) * 100
+    for k = -1 to 2
+        for j = 0 to 1
+            float L = base + k * 100 + lvlOffset(j) - bas
+            bool ok = isLong ? (L > t2 and L <= lim) : (L < t2 and L >= lim)
+            if ok and (na(best) or (isLong ? L < best : L > best))
+                best := L
+                nm   := "nivel " + str.tostring(lvlOffset(j), "00")
+    [best, nm]
+
+//────────────────────────────── Operaciones: dibujo, órdenes y seguimiento ──────────────────────────────
+type Trade
+    bool   isLong
+    float  e
+    float  s
+    float  t1
+    float  t2
+    float  tF
+    string nF
+    int    qty
+    int    q1
+    int    q2
+    int    q3
+    int    bar
+    int    tm
+    int    state = 0
+    bool   added = false
+    string grade
+    box    bRisk
+    box    bRew
+    line   lT1
+    line   lT2
+    label  lbSig
+    label  lbE
+    label  lbS
+    label  lbT1
+    label  lbT2
+    label  lbTF
+
+f_json(bool isLong, string grade, float e, float s, float t1, float t2, float tF, int n, int q1, int q2, int q3) =>
+    '{"ticker":"' + (mirror ? futUnit : syminfo.ticker) + '","strategy":"8020_Okala","side":"' + (isLong ? "long" : "short") + '","grade":"' + grade + '","order":"market","entry":' + str.tostring(f_m(e)) + ',"sl":' + str.tostring(f_m(s)) + ',"tp1":' + str.tostring(f_m(t1)) + ',"tp2":' + str.tostring(f_m(t2)) + ',"tp3":' + str.tostring(f_m(tF)) + ',"qty":' + str.tostring(n) + ',"split":[' + str.tostring(q1) + ',' + str.tostring(q2) + ',' + str.tostring(q3) + ']}'
+
+f_submit(bool isLong, float s, float t1, float t2, float tF, int n, int q1, int q2, int q3) =>
+    string id = isLong ? "L" : "S"
+    if isLong
+        strategy.entry(id, strategy.long, qty = n * qMult)
+    else
+        strategy.entry(id, strategy.short, qty = n * qMult)
+    if q1 > 0
+        strategy.exit(id + "-TP1", id, qty = q1 * qMult, limit = t1, stop = s, comment_profit = "TP1", comment_loss = "SL")
+    if q2 > 0
+        strategy.exit(id + "-TP2", id, qty = q2 * qMult, limit = t2, stop = s, comment_profit = "TP2", comment_loss = "SL")
+    if q3 > 0
+        strategy.exit(id + "-TP3", id, qty = q3 * qMult, limit = tF, stop = s, comment_profit = "TP3", comment_loss = "SL")
+
+f_lbl(float x, float y, string txt, color c) =>
+    label.new(int(x), y, txt, style = label.style_label_left, color = c, textcolor = color.white, size = size.tiny)
+
+f_open(bool isLong, float e, float s, float t1, float t2, float tF, string nF, string grade, string why, int n, int q1, int q2, int q3) =>
+    color gc = grade == "A+" ? #00e676 : grade == "B" ? C_WARN : #b2b5be
+    Trade t = Trade.new(isLong = isLong, e = e, s = s, t1 = t1, t2 = t2, tF = tF, nF = nF, qty = n, q1 = q1, q2 = q2, q3 = q3, bar = bar_index, tm = time, grade = grade)
+    string u = " " + unitName
+    int x = bar_index + 1
+    t.bRisk := box.new(bar_index, math.max(e, s), x, math.min(e, s), border_color = color.new(C_SHORT, 50), bgcolor = color.new(C_SHORT, 82))
+    t.bRew  := box.new(bar_index, math.max(e, tF), x, math.min(e, tF), border_color = color.new(C_LONG, 50), bgcolor = color.new(C_LONG, 82))
+    string tip = (isLong ? "LONG " : "SHORT ") + grade + " · " + str.tostring(n) + u + "\nEntrada  " + f_fmt(e) + "\nSL  " + f_fmt(s) + "\nTP1  " + f_fmt(t1) + " (" + str.tostring(q1) + ")" + (q2 > 0 ? "\nTP2  " + f_fmt(t2) + " (" + str.tostring(q2) + ")" : "") + (q3 > 0 ? "\nTP3  " + f_fmt(tF) + " · " + nF + " (" + str.tostring(q3) + ")" : "") + "\n" + why
+    t.lbSig := label.new(bar_index, isLong ? low : high, (isLong ? "▲ LONG " : "▼ SHORT ") + grade, style = isLong ? label.style_label_up : label.style_label_down, color = gc, textcolor = #000000, size = size.small, tooltip = tip)
+    t.lbE   := f_lbl(x, e, "Entrada  " + f_fmt(e) + "  · " + str.tostring(n) + u, color.new(C_MUTED, 15))
+    t.lbS   := f_lbl(x, s, "SL  " + f_fmt(s) + "  (" + str.tostring(math.abs(e - s), "#.##") + " pts · " + f_usd(n * math.abs(e - s) * pv) + ")", color.new(C_SHORT, 15))
+    if q3 > 0 or q2 > 0
+        t.lT1  := line.new(bar_index, t1, x, t1, color = color.new(C_LONG, 20), style = line.style_dashed)
+        t.lbT1 := f_lbl(x, t1, "TP1  " + f_fmt(t1) + "  · cerrar " + str.tostring(q1) + u + " → BE", color.new(C_LONG, 25))
+    if q2 > 0 and q3 > 0
+        t.lT2  := line.new(bar_index, t2, x, t2, color = color.new(C_LONG, 20), style = line.style_dashed)
+        t.lbT2 := f_lbl(x, t2, "TP2  " + f_fmt(t2) + "  · cerrar " + str.tostring(q2) + u, color.new(C_LONG, 15))
+    t.lbTF  := f_lbl(x, tF, (q3 > 0 ? "TP3  " : q2 > 0 ? "TP2  " : "TP1  ") + f_fmt(tF) + "  · " + nF + "  · " + str.tostring(q3 > 0 ? q3 : q2 > 0 ? q2 : q1) + u, C_LONG)
+    t
+
+f_close(Trade t, int st) =>
+    string res = st == 10 ? "✔ TP final" : st == 5 ? "✔ TP2 · SL en TP1" : st == 3 ? "✔ TP1 · BE" : st == -1 ? (t.state >= 1 ? "✔ TP1 · ✖ SL" : "✖ SL") : "⏱"
+    color  rc  = st == -1 and t.state == 0 ? C_SHORT : st == 4 ? C_MUTED : C_LONG
+    t.state := st
+    label.set_text(t.lbSig, (t.isLong ? "▲ LONG " : "▼ SHORT ") + t.grade + "  " + res)
+    label.set_color(t.lbSig, rc)
+    label.set_textcolor(t.lbSig, color.white)
+    if not na(t.lbE)
+        label.delete(t.lbE)
+    if not na(t.lbS)
+        label.delete(t.lbS)
+    if not na(t.lbT1)
+        label.delete(t.lbT1)
+    if not na(t.lbT2)
+        label.delete(t.lbT2)
+    if not na(t.lbTF)
+        label.delete(t.lbTF)
+
+f_stateTxt(int st) => st == 0 ? "En curso" : st == 1 ? "TP1 ✔ · SL en BE, corriendo" : st == 2 ? "TP2 ✔ · corredor con SL en TP1" : st == 5 ? "TP2 ✔ · salió en TP1" : st == 10 ? "Cerrada ✔ objetivo final" : st == 3 ? "TP1 ✔ · salió en BE" : st == -1 ? "Cerrada ✖ SL" : "Cerrada por tiempo"
+
+var Trade tr = na
+var array<int> gW = array.new<int>(3, 0)
+var array<int> gL = array.new<int>(3, 0)
+var int lastLossL = -100000
+var int lastLossS = -100000
+inRange = not useRange or (time >= rStart and time <= rEnd)
+
+if not na(tr) and tr.state >= 0 and tr.state <= 2 and bar_index > tr.bar
+    string id    = tr.isLong ? "L" : "S"
+    float stopLv = tr.state == 2 and lockTp2 ? tr.t1 : tr.state >= 1 and beAfter ? tr.e : tr.s
+    bool hitStop = tr.isLong ? low <= stopLv : high >= stopLv
+    bool hitT1   = tr.isLong ? high >= tr.t1 : low <= tr.t1
+    bool hitT2   = tr.q2 > 0 and (tr.isLong ? high >= tr.t2 : low <= tr.t2)
+    bool hitTF   = tr.isLong ? high >= tr.tF : low <= tr.tF
+    box.set_right(tr.bRisk, bar_index)
+    box.set_right(tr.bRew, bar_index)
+    if not na(tr.lT1)
+        line.set_x2(tr.lT1, bar_index)
+    if not na(tr.lT2)
+        line.set_x2(tr.lT2, bar_index)
+    label.set_x(tr.lbE, bar_index + 1)
+    label.set_x(tr.lbS, bar_index + 1)
+    label.set_x(tr.lbTF, bar_index + 1)
+    if not na(tr.lbT1)
+        label.set_x(tr.lbT1, bar_index + 1)
+    if not na(tr.lbT2)
+        label.set_x(tr.lbT2, bar_index + 1)
+    int closeSt = 0
+    if hitStop
+        closeSt := tr.state == 2 and lockTp2 ? 5 : tr.state >= 1 and beAfter ? 3 : -1
+    else if hitTF
+        closeSt := 10
+    else
+        if hitT1 and tr.state == 0
+            tr.state := 1
+            if beAfter
+                label.set_y(tr.lbS, tr.e)
+                label.set_text(tr.lbS, "SL → BE  " + f_fmt(tr.e))
+                if tr.q2 > 0
+                    strategy.exit(id + "-TP2", id, qty = tr.q2 * qMult, limit = tr.t2, stop = tr.e, comment_profit = "TP2", comment_loss = "BE")
+                if tr.q3 > 0
+                    strategy.exit(id + "-TP3", id, qty = tr.q3 * qMult, limit = tr.tF, stop = tr.e, comment_profit = "TP3", comment_loss = "BE")
+        if hitT2 and tr.state == 1
+            tr.state := 2
+            if lockTp2 and tr.q3 > 0
+                label.set_y(tr.lbS, tr.t1)
+                label.set_text(tr.lbS, "SL → TP1  " + f_fmt(tr.t1))
+                strategy.exit(id + "-TP3", id, qty = tr.q3 * qMult, limit = tr.tF, stop = tr.t1, comment_profit = "TP3", comment_loss = "SL en TP1")
+        // Punto para añadir: operación ya en BE + vela fuerte que rompe el extremo anterior
+        if showAdd and tr.state >= 1 and not tr.added and (tr.isLong ? strongBull and close > high[1] : strongBear and close < low[1])
+            tr.added := true
+            label.new(bar_index, tr.isLong ? low : high, "➕", style = tr.isLong ? label.style_label_up : label.style_label_down, color = color.new(C_WARN, 10), textcolor = #000000, size = size.tiny, tooltip = "Operación sin riesgo (BE) y el impulso continúa: punto para añadir contratos, como hace Okala")
+            alert('{"ticker":"' + (mirror ? futUnit : syminfo.ticker) + '","strategy":"8020_Okala","event":"add","side":"' + (tr.isLong ? "long" : "short") + '","price":' + str.tostring(f_m(close)) + '}', alert.freq_once_per_bar_close)
+        if bar_index - tr.bar >= maxBars
+            closeSt := 4
+            strategy.close(id, comment = "Tiempo")
+    if closeSt != 0
+        int gi = gIdx(tr.grade)
+        if closeSt == -1 and tr.state == 0
+            gL.set(gi, gL.get(gi) + 1)
+            dayLosses += 1
+            if tr.isLong
+                lastLossL := bar_index
+            else
+                lastLossS := bar_index
+        else if closeSt != 4
+            gW.set(gi, gW.get(gi) + 1)
+        f_close(tr, closeSt)
+
+busy = (not na(tr) and tr.state >= 0 and tr.state <= 2) or strategy.position_size != 0
+
+//────────────────────────────── Señales ──────────────────────────────
+var int lastL = -1000
+var int lastS = -1000
+bool longSig = false
+
+if inTrade and inRange and volOk and not busy and not blocked and bar_index - lastL >= cooldown and bar_index - lastLossL >= lossCool and (not na(levelL) or not na(crossL) or forkL)
+    int conf = 0
+    string why = ""
+    bool hasLvl = not na(levelL) or (not na(crossL) and f_nearLevel(crossL, touchTol)) or (forkL and f_nearLevel(low[1], touchTol + maxPierce))
+    if not na(levelL)
+        conf += 1
+        int rx = f_rxGet(math.round(levelL + bas))
+        why += "\n✔ Reacción en el nivel " + f_fmt(levelL) + (rx > 1 ? " (" + str.tostring(rx) + "ª hoy)" : "")
+    if not na(crossL)
+        conf += 1
+        why += "\n✔ Retest de sección transversal " + f_fmt(crossL)
+        if na(levelL) and f_nearLevel(crossL, touchTol)
+            conf += 1
+            why += "\n✔ El cruce está sobre un nivel 20/80"
+    if forkL
+        conf += 1
+        why += "\n✔ Horquilla: no rompió el mínimo de la vela de iniciación"
+        if na(levelL) and f_nearLevel(low[1], touchTol + maxPierce)
+            conf += 1
+            why += "\n✔ La horquilla se formó en un nivel 20/80"
+    if hLong
+        conf += 1
+        why += "\n✔ Patrón H alcista (rechazo + mínimo más alto)"
+    float e  = close
+    float s  = e - slPts
+    float t1 = e + tp1Pts
+    float t2 = e + tp2Pts
+    [t3raw, t3nm] = f_tp3(true, e, t2)
+    float  tF = na(t3raw) ? e + tp3Def : t3raw
+    string nF = na(t3raw) ? "+" + str.tostring(tp3Def, "#") + " pts" : t3nm
+    if t3nm == "reparación"
+        conf += 1
+        why += "\n✔ Imán de reparación como objetivo"
+    string grade = conf >= 3 ? "A+" : conf == 2 ? "B" : "C"
+    int n = f_qty(grade)
+    if conf >= minConf and n >= 1 and (hasLvl or not reqLevel)
+        [q1, q2, q3] = f_split(n)
+        float tFin = q3 > 0 ? tF : q2 > 0 ? t2 : t1
+        f_submit(true, s, t1, t2, tFin, n, q1, q2, q3)
+        tr := f_open(true, e, s, t1, t2, tFin, q3 > 0 ? nF : q2 > 0 ? "TP2" : "TP1", grade, "Confluencias: " + str.tostring(conf) + why, n, q1, q2, q3)
+        lastL   := bar_index
+        longSig := true
+        alert(f_json(true, grade, e, s, t1, t2, tFin, n, q1, q2, q3), alert.freq_once_per_bar_close)
+
+if inTrade and inRange and volOk and not busy and not blocked and not longSig and bar_index - lastS >= cooldown and bar_index - lastLossS >= lossCool and (not na(levelS) or not na(crossS) or forkS)
+    int conf = 0
+    string why = ""
+    bool hasLvl = not na(levelS) or (not na(crossS) and f_nearLevel(crossS, touchTol)) or (forkS and f_nearLevel(high[1], touchTol + maxPierce))
+    if not na(levelS)
+        conf += 1
+        int rx = f_rxGet(math.round(levelS + bas))
+        why += "\n✔ Rechazo en el nivel " + f_fmt(levelS) + (rx > 1 ? " (" + str.tostring(rx) + "ª hoy)" : "")
+    if not na(crossS)
+        conf += 1
+        why += "\n✔ Retest de sección transversal " + f_fmt(crossS)
+        if na(levelS) and f_nearLevel(crossS, touchTol)
+            conf += 1
+            why += "\n✔ El cruce está sobre un nivel 20/80"
+    if forkS
+        conf += 1
+        why += "\n✔ Horquilla inversa: no rompió el máximo de la vela de iniciación"
+        if na(levelS) and f_nearLevel(high[1], touchTol + maxPierce)
+            conf += 1
+            why += "\n✔ La horquilla se formó en un nivel 20/80"
+    if hShort
+        conf += 1
+        why += "\n✔ Patrón H bajista (rechazo + máximo más bajo)"
+    float e  = close
+    float s  = e + slPts
+    float t1 = e - tp1Pts
+    float t2 = e - tp2Pts
+    [t3raw, t3nm] = f_tp3(false, e, t2)
+    float  tF = na(t3raw) ? e - tp3Def : t3raw
+    string nF = na(t3raw) ? "-" + str.tostring(tp3Def, "#") + " pts" : t3nm
+    if t3nm == "reparación"
+        conf += 1
+        why += "\n✔ Imán de reparación como objetivo"
+    string grade = conf >= 3 ? "A+" : conf == 2 ? "B" : "C"
+    int n = f_qty(grade)
+    if conf >= minConf and n >= 1 and (hasLvl or not reqLevel)
+        [q1, q2, q3] = f_split(n)
+        float tFin = q3 > 0 ? tF : q2 > 0 ? t2 : t1
+        f_submit(false, s, t1, t2, tFin, n, q1, q2, q3)
+        tr := f_open(false, e, s, t1, t2, tFin, q3 > 0 ? nF : q2 > 0 ? "TP2" : "TP1", grade, "Confluencias: " + str.tostring(conf) + why, n, q1, q2, q3)
+        lastS := bar_index
+        alert(f_json(false, grade, e, s, t1, t2, tFin, n, q1, q2, q3), alert.freq_once_per_bar_close)
+
+//────────────────────────────── Niveles e imanes (se redibujan en la última vela) ──────────────────────────────
+var array<line>  drLines  = array.new<line>()
+var array<label> drLabels = array.new<label>()
+if barstate.islast
+    for ln in drLines
+        line.delete(ln)
+    for lb in drLabels
+        label.delete(lb)
+    drLines.clear()
+    drLabels.clear()
+    int x1 = math.max(0, bar_index - math.min(lvBack, 450))
+    int x2 = bar_index + 8
+    if showLv
+        float base = math.floor((close + bas) / 100) * 100
+        for k = -lvRange to lvRange
+            for j = 0 to 3
+                bool mid = j >= 2
+                if mid and not showMid
+                    continue
+                float Lm = base + k * 100 + lvlOffset(j)
+                float L  = Lm - bas
+                color c = mid ? C_MUTED : j == 0 ? C_L20 : C_L80
+                int rx = f_rxGet(Lm)
+                drLines.push(line.new(x1, L, x2, L, color = color.new(c, mid ? 70 : rx >= 2 ? 15 : 45), style = mid ? line.style_dotted : line.style_solid, width = rx >= 2 ? 2 : 1))
+                if not mid
+                    drLabels.push(label.new(x2, L, str.tostring(Lm, "#,###") + (rx > 0 ? "  ×" + str.tostring(rx) : ""), style = label.style_label_left, color = color.new(#000000, 100), textcolor = c, size = size.tiny, tooltip = rx > 0 ? "Reacciones hoy en este nivel: " + str.tostring(rx) : "Sin reacciones hoy"))
+    if showMag
+        for m in mags
+            if math.abs(m.lvl - close) <= tp3Max
+                bool isRep = m.kind == 1 or m.kind == -1
+                color c = isRep ? C_REP : C_CROSS
+                drLines.push(line.new(math.max(m.bar, bar_index - 450), m.lvl, x2, m.lvl, color = color.new(c, 30), style = isRep ? line.style_dotted : line.style_dashed, width = 1))
+                drLabels.push(label.new(math.max(m.bar, bar_index - 450), m.lvl, isRep ? "R" : "✕", style = label.style_label_right, color = color.new(#000000, 100), textcolor = c, size = size.tiny, tooltip = isRep ? "Reparación (imán): vela sin mecha en la apertura" : "Sección transversal sin probar"))
+
+//────────────────────────────── Panel de estado ──────────────────────────────
+var table dash = table.new(f_pos(dashPos), 2, 16, bgcolor = color.new(C_PANEL, 5), frame_color = #363a45, frame_width = 1, border_color = #2a2e39, border_width = 1)
+
+f_row(int r, string a, string b, color cb) =>
+    table.cell(dash, 0, r, a, text_color = C_MUTED, text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, r, b, text_color = cb, text_size = size.small, text_halign = text.align_left)
+
+f_gtxt(int i) =>
+    int w = gW.get(i)
+    int t = w + gL.get(i)
+    str.tostring(w) + "/" + str.tostring(t) + (t > 0 ? " (" + str.tostring(100.0 * w / t, "#") + "%)" : "")
+
+if showDash and barstate.islast
+    int   sec   = timeframe.in_seconds()
+    bool  ideal = sec == 200 or sec == 180
+    bool  valid = sec >= 60 and sec <= 600
+    float up    = f_nextLevel(close, true)
+    float dn    = f_nextLevel(close, false)
+    int   totW  = gW.get(0) + gW.get(1) + gW.get(2)
+    int   totL  = gL.get(0) + gL.get(1) + gL.get(2)
+    // Nivel más respetado hoy
+    float topL = na
+    int   topC = 0
+    if rxLvl.size() > 0
+        for i = 0 to rxLvl.size() - 1
+            if rxCnt.get(i) > topC
+                topC := rxCnt.get(i)
+                topL := rxLvl.get(i)
+    f_row(0, "80/20", "Modelo Okala · " + (mirror ? syminfo.ticker + " → " + futUnit + " (dif. " + str.tostring(bas, "+#.##;-#.##") + ")" : unitName), C_TEXT)
+    f_row(1, "Timeframe", f_tf() + (ideal ? "  ✔ ideal" : valid ? "  ✔ válido" : "  ⚠ cambia a 200s o 3m"), ideal ? C_LONG : valid ? C_WARN : C_SHORT)
+    f_row(2, "Sesión", inTrade ? "Apertura NY · operar" : inLunch ? "Almuerzo · evitar" : "Fuera de sesión", inTrade ? C_LONG : inLunch ? C_WARN : C_MUTED)
+    f_row(3, "Niveles", "▲ " + str.tostring(math.round(up + bas), "#,###") + " (+" + str.tostring(up - close, "#.#") + ")   ▼ " + str.tostring(math.round(dn + bas), "#,###") + " (−" + str.tostring(close - dn, "#.#") + ")", C_TEXT)
+    f_row(4, "Nivel más fuerte hoy", na(topL) ? "—" : str.tostring(topL, "#,###") + "  ×" + str.tostring(topC) + " reacciones", na(topL) ? C_MUTED : C_WARN)
+    f_row(5, "Protección", blockTxt, blocked ? C_SHORT : C_LONG)
+    f_row(6, "P&L del día", f_usd(dayPnL) + "   (límite " + f_usd(-dailyLoss) + ")", dayPnL >= 0 ? C_LONG : C_SHORT)
+    f_row(7, "Stop · TPs ahora", str.tostring(slPts, "#.##") + " pts · TP1 +" + str.tostring(tp1Pts, "#") + " · TP2 +" + str.tostring(tp2Pts, "#") + " · TP3 ≤ +" + str.tostring(tp3Max, "#") + "  (ATR10m " + str.tostring(atr10, "#.#") + ")", C_TEXT)
+    if na(tr)
+        f_row(8, "Última operación", "—", C_MUTED)
+        f_row(9, "Entrada · SL", "—", C_MUTED)
+        f_row(10, "Salidas", "—", C_MUTED)
+        f_row(11, "Contratos", "—", C_MUTED)
+        f_row(12, "Estado", "—", C_MUTED)
+    else
+        f_row(8, "Última operación", (tr.isLong ? "▲ LONG " : "▼ SHORT ") + tr.grade + "  ·  " + str.format_time(tr.tm, "dd/MM HH:mm", TZ), tr.isLong ? C_LONG : C_SHORT)
+        f_row(9, "Entrada · SL", f_fmt(tr.e) + "  ·  " + f_fmt(tr.s), C_TEXT)
+        f_row(10, "Salidas", str.tostring(tr.q1) + " @ " + f_fmt(tr.t1) + (tr.q2 > 0 ? "  ·  " + str.tostring(tr.q2) + " @ " + f_fmt(tr.t2) : "") + (tr.q3 > 0 ? "  ·  " + str.tostring(tr.q3) + " @ " + f_fmt(tr.tF) : ""), C_TEXT)
+        f_row(11, "Contratos", str.tostring(tr.qty) + " " + unitName + (pv == 2 ? " (≈" + str.tostring(tr.qty / 10.0, "#.#") + " NQ)" : "") + " · riesgo " + f_usd(tr.qty * math.abs(tr.e - tr.s) * pv), C_TEXT)
+        f_row(12, "Estado", f_stateTxt(tr.state), tr.state == -1 ? C_SHORT : tr.state == 4 ? C_MUTED : C_LONG)
+    f_row(13, "Por grado (✔/total)", "A+ " + f_gtxt(0) + "   B " + f_gtxt(1) + "   C " + f_gtxt(2), C_TEXT)
+    f_row(14, "Total", "✔ " + str.tostring(totW) + "   ✖ " + str.tostring(totL) + (totW + totL > 0 ? "   (" + str.tostring(100.0 * totW / (totW + totL), "#") + "%)" : ""), C_TEXT)
+    float pf = strategy.grossloss > 0 ? strategy.grossprofit / strategy.grossloss : na
+    f_row(15, "Backtest", "Neto " + f_usd(strategy.netprofit) + "  ·  PF " + (na(pf) ? "—" : str.tostring(pf, "#.##")) + "  ·  DD máx " + f_usd(-strategy.max_drawdown) + "  ·  " + str.tostring(strategy.closedtrades) + " op.", na(pf) ? C_MUTED : pf >= 1.3 ? C_LONG : pf >= 1 ? C_WARN : C_SHORT)

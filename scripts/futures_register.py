@@ -17,10 +17,10 @@ from zoneinfo import ZoneInfo
 
 
 def main() -> None:
-    from tradinglab.futures.prereg import PreregError, register
+    from tradinglab.futures.prereg import DATA_MANIFEST, PreregError, register
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--family", required=True, choices=["FUT-RB-1", "FUT-RA-1"])
+    ap.add_argument("--family", required=True, choices=["FUT-RB-1", "FUT-RA-1", "FUT-RN-1"])
     ap.add_argument("--tests", required=True, help="pruebas separadas por comas, p. ej. RB-02-ES,RB-02-GC")
     ap.add_argument("--counts", required=True, help="JSON de totales del conteo sin desenlaces")
     ap.add_argument("--confirm", action="store_true")
@@ -28,7 +28,8 @@ def main() -> None:
     counts = json.loads(Path(args.counts).read_text(encoding="utf-8"))
     try:
         path = register(args.family, [t.strip() for t in args.tests.split(",") if t.strip()], counts,
-                        confirm=args.confirm, today=datetime.now(ZoneInfo("America/New_York")).date())
+                        confirm=args.confirm, today=datetime.now(ZoneInfo("America/New_York")).date(),
+                        **({"data_manifest": DATA_MANIFEST[args.family]} if args.family in DATA_MANIFEST else {}))
     except PreregError as exc:
         raise SystemExit(f"no registrado: {exc}") from exc
     print(path.read_text(encoding="utf-8"))
