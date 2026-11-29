@@ -83,3 +83,11 @@ compila el operador con F5.
 5. **Siguiente en el laboratorio, si das el visto bueno:** su versión en Python sobre el pool real para el motor EV
    de Topstep (tasa de aprobación, cobro y coste por cuenta). Antes, un prerregistro: NQ solo en forward, o ES con
    las reglas trasladadas.
+
+## 6. Forward · inicio
+
+- **2026-11-29, 12:54 (hora local, UTC-4):** las tres estrategias activadas por el operador en NinjaTrader 8, cuenta
+  `DEMO10109793`, MNQ, `Quantity` = 5, parámetros por defecto (los de este documento), sin errores en el log.
+- **Regla del forward:** no se cambian parámetros ni se apagan o encienden según los resultados. El primer día con
+  entradas posibles es el lunes 2026-11-30.
+- **Lectura:** se revisa con un número de operaciones fijado de antemano (mínimo 100 por estrategia), no antes.
