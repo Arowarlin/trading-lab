@@ -14,15 +14,15 @@
 //  v4 (TradingLab, 2026-11-29) · SOLO correcciones, ningún parámetro cambia de valor:
 //   1. Las órdenes se rellenan en la apertura de la vela SIGUIENTE a la señal (process_orders_on_close
 //      = false): es lo que ocurre en real cuando la alerta sale al cierre.
-//   2. use_bar_magnifier = true: con stops de 15-45 pts y tres salidas en velas de 200 s, el orden
-//      stop/objetivo dentro de la vela se resuelve con datos más finos (requiere TradingView Premium).
+//   2. Sin bar magnifier (exige TradingView Premium y da error en otros planes). Con stops de 15-45 pts y
+//      tres salidas en velas de 3 min, el orden stop/objetivo dentro de la vela es una suposición.
 //   3. «El objetivo es un imán de reparación» ya NO suma confluencia: describe el objetivo, no la
 //      entrada, y subía el grado (y los contratos) sin evidencia.
 //   4. El panel avisa de que su acierto por grado es un seguimiento propio y aproximado; el resultado
 //      que vale es el del Strategy Tester.
 //   5. El backtest se hace en MNQ1! (modo espejo desactivado): el diferencial CFD → futuro mete ruido.
 // ============================================================================
-strategy("Estrategia 80/20 · Modelo Okala", shorttitle = "80/20", overlay = true, initial_capital = 50000, currency = currency.USD, commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1, process_orders_on_close = false, use_bar_magnifier = true, pyramiding = 0, margin_long = 0, margin_short = 0, max_bars_back = 500, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
+strategy("Estrategia 80/20 · Modelo Okala", shorttitle = "80/20", overlay = true, initial_capital = 50000, currency = currency.USD, commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1, process_orders_on_close = false, pyramiding = 0, margin_long = 0, margin_short = 0, max_bars_back = 500, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 //────────────────────────────── Paleta ──────────────────────────────
 const string TZ      = "America/New_York"
