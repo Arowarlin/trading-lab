@@ -20,7 +20,7 @@ def main() -> None:
     from tradinglab.futures.prereg import DATA_MANIFEST, PreregError, register
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--family", required=True, choices=["FUT-RB-1", "FUT-RA-1", "FUT-RN-1"])
+    ap.add_argument("--family", required=True, choices=["FUT-RB-1", "FUT-RA-1", "FUT-RN-1", "FUT-RN-2"])
     ap.add_argument("--tests", required=True, help="pruebas separadas por comas, p. ej. RB-02-ES,RB-02-GC")
     ap.add_argument("--counts", required=True, help="JSON de totales del conteo sin desenlaces")
     ap.add_argument("--confirm", action="store_true")
