@@ -1,0 +1,31 @@
+{
+ "family": "FUT-RN-1",
+ "registered_on": "2026-11-29",
+ "status": "registered",
+ "tests": [
+  "RN-2080-NQ"
+ ],
+ "k": 1,
+ "alpha": 0.05,
+ "t_crit": 1.6449,
+ "n_min": 890,
+ "tradable": {
+  "RN-2080-NQ": 18304
+ },
+ "frozen": [
+  {
+   "path": "docs/futures/research/RN_spec.md",
+   "from": "## 4.",
+   "to": "## 9.",
+   "sha256": "9b997bfe56c7b95e738b2cecb9ef118c6ce2d478ad0fd367a65480f3e772579e"
+  },
+  {
+   "path": "src/tradinglab/futures/round_levels.py",
+   "sha256": "4608b3845831a40602f622aa6d167eef5d61569c61362408847b44360bf9b817"
+  }
+ ],
+ "data_manifest": {
+  "path": "docs/futures/evidencia/manifest_futuros.jsonl",
+  "sha256": "22c1bc5976b7e186329967ce96fc293d41eba57968400cda90734003ea986961"
+ }
+}
